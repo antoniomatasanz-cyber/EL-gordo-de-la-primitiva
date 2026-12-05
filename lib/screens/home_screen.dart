@@ -54,6 +54,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadSavedCombinations();
+    _loadHistory();
   }
 
   @override
@@ -282,6 +283,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final periodDraws = _showFullHistory
+        ? _allDraws
+        : GordoStatistics.lastYear(_allDraws);
+    final statsDraws = periodDraws.isNotEmpty ? periodDraws : _allDraws;
+    final statistics = statsDraws.isEmpty
+        ? null
+        : GordoStatistics.fromDraws(statsDraws);
+
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 16,
@@ -312,6 +321,11 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           _GeneratorPage(
             combination: _currentCombination,
+            statistics: statistics,
+            showFullHistory: _showFullHistory,
+            onTogglePeriod: (full) {
+              setState(() => _showFullHistory = full);
+            },
             onGenerate: () {
               setState(() => _currentCombination = GordoCombination.random());
             },
@@ -375,18 +389,37 @@ class _HomeScreenState extends State<HomeScreen> {
 class _GeneratorPage extends StatelessWidget {
   const _GeneratorPage({
     required this.combination,
+    required this.statistics,
+    required this.showFullHistory,
+    required this.onTogglePeriod,
     required this.onGenerate,
     required this.onChoose,
     required this.onSave,
   });
 
   final GordoCombination combination;
+  final GordoStatistics? statistics;
+  final bool showFullHistory;
+  final ValueChanged<bool> onTogglePeriod;
   final VoidCallback onGenerate;
   final VoidCallback onChoose;
   final VoidCallback onSave;
 
   @override
   Widget build(BuildContext context) {
+    final hotNumbers =
+        statistics?.mostFrequentNumbers().map((entry) => entry.key).toSet() ??
+        const <int>{};
+    final coldNumbers =
+        statistics?.leastFrequentNumbers().map((entry) => entry.key).toSet() ??
+        const <int>{};
+    final hotClaves =
+        statistics?.mostFrequentClaves().map((entry) => entry.key).toSet() ??
+        const <int>{};
+    final coldClaves =
+        statistics?.leastFrequentClaves().map((entry) => entry.key).toSet() ??
+        const <int>{};
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
       children: [
@@ -408,11 +441,19 @@ class _GeneratorPage extends StatelessWidget {
               children: [
                 Wrap(
                   alignment: WrapAlignment.center,
-                  spacing: 8,
-                  runSpacing: 10,
+                  spacing: 10,
+                  runSpacing: 12,
                   children: [
                     for (final number in combination.numbers)
-                      _NumberBall(number: number),
+                      _BallWithFrequency(
+                        number: number,
+                        count: statistics?.numberCounts[number],
+                        temperature: _temperatureLabel(
+                          number,
+                          hot: hotNumbers,
+                          cold: coldNumbers,
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 20),
@@ -424,7 +465,16 @@ class _GeneratorPage extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(width: 12),
-                    _NumberBall(number: combination.clave, isClave: true),
+                    _BallWithFrequency(
+                      number: combination.clave,
+                      isClave: true,
+                      count: statistics?.claveCounts[combination.clave],
+                      temperature: _temperatureLabel(
+                        combination.clave,
+                        hot: hotClaves,
+                        cold: coldClaves,
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -452,6 +502,30 @@ class _GeneratorPage extends StatelessWidget {
           icon: const Icon(Icons.bookmark_add_outlined),
           label: const Text('Guardar combinación'),
         ),
+        if (statistics != null) ...[
+          const SizedBox(height: 22),
+          Text(
+            'Números calientes y fríos',
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 10),
+          SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: false, label: Text('Último año')),
+              ButtonSegment(value: true, label: Text('Histórico completo')),
+            ],
+            selected: {showFullHistory},
+            onSelectionChanged: (selection) => onTogglePeriod(selection.first),
+          ),
+          const SizedBox(height: 12),
+          _StatisticsCard(
+            statistics: statistics!,
+            showFullHistory: showFullHistory,
+            title: 'Calientes y fríos · ${statistics!.drawCount} sorteos',
+          ),
+        ],
         const SizedBox(height: 22),
         const Center(
           child: Text(
@@ -463,6 +537,75 @@ class _GeneratorPage extends StatelessWidget {
       ],
     );
   }
+
+  static _NumberTemperature? _temperatureLabel(
+    int value, {
+    required Set<int> hot,
+    required Set<int> cold,
+  }) {
+    if (hot.contains(value)) return _NumberTemperature.hot;
+    if (cold.contains(value)) return _NumberTemperature.cold;
+    return null;
+  }
+}
+
+enum _NumberTemperature { hot, cold }
+
+class _BallWithFrequency extends StatelessWidget {
+  const _BallWithFrequency({
+    required this.number,
+    this.isClave = false,
+    this.count,
+    this.temperature,
+  });
+
+  final int number;
+  final bool isClave;
+  final int? count;
+  final _NumberTemperature? temperature;
+
+  @override
+  Widget build(BuildContext context) {
+    final tempColor = switch (temperature) {
+      _NumberTemperature.hot => const Color(0xFFB3261E),
+      _NumberTemperature.cold => const Color(0xFF1565C0),
+      null => Theme.of(context).colorScheme.onSurfaceVariant,
+    };
+    final tempText = switch (temperature) {
+      _NumberTemperature.hot => 'Caliente',
+      _NumberTemperature.cold => 'Frío',
+      null => null,
+    };
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _NumberBall(number: number, isClave: isClave),
+        if (count != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            _formatCount(count!),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: tempColor,
+            ),
+          ),
+          if (tempText != null)
+            Text(
+              tempText,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: tempColor,
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  static String _formatCount(int count) =>
+      count == 1 ? '1 vez' : '$count veces';
 }
 
 class _HistoryPage extends StatelessWidget {
@@ -611,10 +754,12 @@ class _StatisticsCard extends StatelessWidget {
   const _StatisticsCard({
     required this.statistics,
     required this.showFullHistory,
+    this.title,
   });
 
   final GordoStatistics statistics;
   final bool showFullHistory;
+  final String? title;
 
   @override
   Widget build(BuildContext context) {
@@ -625,7 +770,7 @@ class _StatisticsCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Frecuencias · ${statistics.drawCount} sorteos',
+              title ?? 'Frecuencias · ${statistics.drawCount} sorteos',
               style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),
@@ -640,23 +785,23 @@ class _StatisticsCard extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             _FrequencyGroup(
-              title: 'Números que más salen',
+              title: 'Números calientes (más salen)',
               entries: statistics.mostFrequentNumbers(),
             ),
             const SizedBox(height: 10),
             _FrequencyGroup(
-              title: 'Números que menos salen',
+              title: 'Números fríos (menos salen)',
               entries: statistics.leastFrequentNumbers(),
             ),
             const SizedBox(height: 10),
             _FrequencyGroup(
-              title: 'Claves que más salen',
+              title: 'Claves calientes (más salen)',
               entries: statistics.mostFrequentClaves(),
               prefix: 'Clave ',
             ),
             const SizedBox(height: 10),
             _FrequencyGroup(
-              title: 'Claves que menos salen',
+              title: 'Claves frías (menos salen)',
               entries: statistics.leastFrequentClaves(),
               prefix: 'Clave ',
             ),
@@ -693,7 +838,7 @@ class _FrequencyGroup extends StatelessWidget {
               Chip(
                 label: Text(
                   '$prefix${entry.key.toString().padLeft(prefix.isEmpty ? 2 : 1, '0')} '
-                  '· ${entry.value} veces',
+                  '· ${entry.value == 1 ? '1 vez' : '${entry.value} veces'}',
                 ),
                 visualDensity: VisualDensity.compact,
               ),

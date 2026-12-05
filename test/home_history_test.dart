@@ -12,7 +12,7 @@ void main() {
   });
 
   testWidgets(
-    'shows bundled history and statistics without error even when offline',
+    'shows hot/cold counts on Generar and bundled history on Historial offline',
     (tester) async {
       final service = SelaeService(
         client: MockClient((_) async => http.Response('offline', 503)),
@@ -20,7 +20,11 @@ void main() {
       addTearDown(service.close);
 
       final now = DateTime.now();
-      final recentDate = DateTime(now.year, now.month, now.day > 1 ? now.day - 1 : 1);
+      final recentDate = DateTime(
+        now.year,
+        now.month,
+        now.day > 1 ? now.day - 1 : 1,
+      );
       final recentDateStr =
           '${recentDate.day.toString().padLeft(2, '0')}/'
           '${recentDate.month.toString().padLeft(2, '0')}/${recentDate.year}';
@@ -38,6 +42,47 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // Combination card immediately shows draw counts for generated numbers.
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Text &&
+              ((widget.data?.contains('veces') ?? false) ||
+                  (widget.data?.contains('1 vez') ?? false)),
+        ),
+        findsWidgets,
+      );
+
+      // Scroll down on Generar to verify the hot/cold summary section.
+      await tester.scrollUntilVisible(
+        find.text('Números calientes y fríos'),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Números calientes y fríos'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Calientes y fríos · 1 sorteos'),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Calientes y fríos · 1 sorteos'), findsOneWidget);
+      expect(find.text('Números calientes (más salen)'), findsWidgets);
+      expect(find.text('Números fríos (menos salen)'), findsWidgets);
+      expect(find.text('15 · 1 vez'), findsWidgets);
+
+      await tester.scrollUntilVisible(
+        find.text('Generar combinación'),
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Generar combinación'));
+      await tester.pumpAndSettle();
+
       await tester.tap(find.text('Historial'));
       await tester.pumpAndSettle();
 
@@ -45,10 +90,9 @@ void main() {
       expect(find.text('Frecuencias · 1 sorteos'), findsOneWidget);
       expect(find.text('Pegar CSV o JSON'), findsNothing);
 
-      await tester.tap(find.text('Histórico completo'));
+      await tester.tap(find.text('Histórico completo').last);
       await tester.pumpAndSettle();
 
-      expect(find.text('Histórico completo'), findsNWidgets(2));
       expect(find.text('Frecuencias · 2 sorteos'), findsOneWidget);
     },
   );
