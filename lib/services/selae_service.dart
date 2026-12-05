@@ -21,7 +21,7 @@ class SelaeService {
 
   Future<List<GordoDraw>> fetchRecentDraws({DateTime? today}) async {
     final end = today ?? DateTime.now();
-    final start = end.subtract(const Duration(days: 180));
+    final start = DateTime(end.year - 1, end.month, end.day);
     final uri = Uri.https(_host, '/servicios/buscadorSorteos', {
       'game_id': 'ELGR',
       'celebrados': 'true',
@@ -35,9 +35,9 @@ class SelaeService {
           headers: const {
             'Accept': 'application/json, text/plain, */*',
             'Accept-Language': 'es-ES,es;q=0.9',
-            'User-Agent':
-                'Mozilla/5.0 (Android 14; Mobile) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36',
-            'Referer': 'https://www.loteriasyapuestas.es/es/el-gordo-de-la-primitiva',
+            'User-Agent': 'Mozilla/5.0 (Android 14; Mobile) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36',
+            'Referer':
+                'https://www.loteriasyapuestas.es/es/el-gordo-de-la-primitiva',
           },
         )
         .timeout(const Duration(seconds: 20));
@@ -65,11 +65,12 @@ class SelaeService {
 
     final draws = decoded.map((item) {
       if (item is! Map<String, dynamic>) {
-        throw const SelaeException('Un resultado de SELAE no tiene formato válido.');
+        throw const SelaeException(
+          'Un resultado de SELAE no tiene formato válido.',
+        );
       }
       return GordoDraw.fromSelaeJson(item);
-    }).toList()
-      ..sort((left, right) => right.date.compareTo(left.date));
+    }).toList()..sort((left, right) => right.date.compareTo(left.date));
     return draws;
   }
 

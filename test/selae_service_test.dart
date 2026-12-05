@@ -12,6 +12,8 @@ void main() {
       expect(request.url.path, '/servicios/buscadorSorteos');
       expect(request.url.queryParameters['game_id'], 'ELGR');
       expect(request.url.queryParameters['celebrados'], 'true');
+      expect(request.url.queryParameters['fechaInicioInclusiva'], '20251205');
+      expect(request.url.queryParameters['fechaFinInclusiva'], '20261205');
       return http.Response(
         jsonEncode([
           {
@@ -33,9 +35,7 @@ void main() {
     final service = SelaeService(client: client);
     addTearDown(service.close);
 
-    final draws = await service.fetchRecentDraws(
-      today: DateTime(2026, 12, 5),
-    );
+    final draws = await service.fetchRecentDraws(today: DateTime(2026, 12, 5));
 
     expect(draws.map((draw) => draw.id), ['newer', 'older']);
   });

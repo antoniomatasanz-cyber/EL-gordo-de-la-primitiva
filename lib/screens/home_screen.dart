@@ -2,7 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/gordo_combination.dart';
 import '../models/gordo_draw.dart';
+import '../models/gordo_statistics.dart';
 import '../services/combinations_store.dart';
+import '../services/draw_import_parser.dart';
+import '../services/draws_store.dart';
 import '../services/selae_service.dart';
 import '../widgets/gordo_logo.dart';
 
@@ -11,12 +14,15 @@ class HomeScreen extends StatefulWidget {
     super.key,
     SelaeService? service,
     CombinationsStore? combinationsStore,
-  })  : _service = service ?? SelaeService(),
-        _combinationsStore = combinationsStore ?? CombinationsStore(),
-        _ownsService = service == null;
+    DrawsStore? drawsStore,
+  }) : _service = service ?? SelaeService(),
+       _combinationsStore = combinationsStore ?? CombinationsStore(),
+       _drawsStore = drawsStore ?? DrawsStore(),
+       _ownsService = service == null;
 
   final SelaeService _service;
   final CombinationsStore _combinationsStore;
+  final DrawsStore _drawsStore;
   final bool _ownsService;
 
   @override
@@ -33,6 +39,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _historyLoaded = false;
   String? _savedError;
   String? _historyError;
+  String? _historyNotice;
   DateTime? _lastUpdated;
 
   @override
@@ -70,23 +77,114 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _historyLoading = true;
       _historyError = null;
+      _historyNotice = null;
     });
+
+    List<GordoDraw> savedDraws;
     try {
-      final draws = await widget._service.fetchRecentDraws();
+      savedDraws = await widget._drawsStore.load();
+    } catch (error) {
       if (!mounted) return;
       setState(() {
-        _draws = draws;
+        _historyLoading = false;
+        _historyLoaded = true;
+        _historyError = 'No se pudo leer el historial guardado: $error';
+      });
+      return;
+    }
+
+    final recentSavedDraws = GordoStatistics.lastYear(savedDraws);
+    if (!mounted) return;
+    setState(() {
+      _draws = recentSavedDraws;
+      _historyLoaded = true;
+    });
+
+    try {
+      final draws = await widget._service.fetchRecentDraws();
+      final mergedDraws = await widget._drawsStore.merge(draws);
+      if (!mounted) return;
+      setState(() {
+        _draws = GordoStatistics.lastYear(mergedDraws);
         _historyLoading = false;
         _historyLoaded = true;
         _lastUpdated = DateTime.now();
+        _historyNotice = null;
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _historyLoading = false;
         _historyLoaded = true;
-        _historyError = 'No se pudo actualizar el historial: $error';
+        if (_draws.isEmpty) {
+          _historyError = 'No se pudo actualizar el historial: $error';
+        } else {
+          _historyNotice =
+              'No se pudo actualizar desde SELAE. Se muestran los sorteos '
+              'guardados en este móvil.';
+        }
       });
+    }
+  }
+
+  Future<void> _importHistory() async {
+    final controller = TextEditingController();
+    try {
+      final contents = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Importar resultados'),
+          content: SizedBox(
+            width: 520,
+            child: TextField(
+              controller: controller,
+              minLines: 6,
+              maxLines: 12,
+              scrollPadding: const EdgeInsets.all(24),
+              keyboardType: TextInputType.multiline,
+              decoration: const InputDecoration(
+                hintText: 'fecha;n1;n2;n3;n4;n5;clave\nAAAA-MM-DD;... o JSON',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, controller.text),
+              child: const Text('Importar'),
+            ),
+          ],
+        ),
+      );
+      if (contents == null) return;
+      final imported = const DrawImportParser().parse(contents);
+      final merged = await widget._drawsStore.merge(imported);
+      if (!mounted) return;
+      final recent = GordoStatistics.lastYear(merged);
+      setState(() {
+        _draws = recent;
+        _historyLoaded = true;
+        _historyError = null;
+        _historyNotice =
+            'Importados ${imported.length} sorteos. '
+            'Se muestran ${recent.length} del último año.';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        if (_draws.isEmpty) {
+          _historyError = 'No se pudo importar el archivo: $error';
+          _historyLoaded = true;
+        } else {
+          _historyNotice = 'No se pudo importar el texto: $error';
+        }
+      });
+    } finally {
+      controller.dispose();
     }
   }
 
@@ -172,12 +270,18 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
-          if (_selectedTab == 1)
+          if (_selectedTab == 1) ...[
+            IconButton(
+              onPressed: _importHistory,
+              tooltip: 'Pegar CSV o JSON',
+              icon: const Icon(Icons.file_upload_outlined),
+            ),
             IconButton(
               onPressed: _historyLoading ? null : _loadHistory,
               tooltip: 'Actualizar historial',
               icon: const Icon(Icons.refresh),
             ),
+          ],
         ],
       ),
       body: IndexedStack(
@@ -196,8 +300,9 @@ class _HomeScreenState extends State<HomeScreen> {
             isLoading: _historyLoading,
             isLoaded: _historyLoaded,
             error: _historyError,
+            notice: _historyNotice,
             lastUpdated: _lastUpdated,
-            onRetry: _loadHistory,
+            onImport: _importHistory,
           ),
           _SavedPage(
             combinations: _savedCombinations,
@@ -259,9 +364,8 @@ class _GeneratorPage extends StatelessWidget {
       children: [
         Text(
           'Tu combinación',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
         Text(
@@ -339,20 +443,22 @@ class _HistoryPage extends StatelessWidget {
     required this.isLoading,
     required this.isLoaded,
     required this.error,
+    required this.notice,
     required this.lastUpdated,
-    required this.onRetry,
+    required this.onImport,
   });
 
   final List<GordoDraw> draws;
   final bool isLoading;
   final bool isLoaded;
   final String? error;
+  final String? notice;
   final DateTime? lastUpdated;
-  final VoidCallback onRetry;
+  final VoidCallback onImport;
 
   @override
   Widget build(BuildContext context) {
-    if (isLoading) {
+    if (isLoading && draws.isEmpty) {
       return const Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -364,38 +470,55 @@ class _HistoryPage extends StatelessWidget {
         ),
       );
     }
-    if (error != null) {
+    if (error != null && draws.isEmpty) {
       return _MessageState(
         icon: Icons.cloud_off_outlined,
         message: error!,
-        actionLabel: 'Reintentar',
-        onAction: onRetry,
+        actionLabel: 'Pegar CSV o JSON',
+        onAction: onImport,
       );
     }
     if (isLoaded && draws.isEmpty) {
-      return const _MessageState(
+      return _MessageState(
         icon: Icons.event_busy_outlined,
-        message: 'SELAE no devolvió sorteos en el periodo consultado.',
+        message:
+            'No hay sorteos guardados del último año. Pega el contenido de '
+            'un archivo CSV o JSON con los resultados y sus fechas.',
+        actionLabel: 'Pegar resultados',
+        onAction: onImport,
       );
     }
     if (!isLoaded) {
-      return const Center(child: Text('Abre Historial para consultar los sorteos.'));
+      return const Center(
+        child: Text('Abre Historial para consultar los sorteos.'),
+      );
     }
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
         Text(
-          'Historial de sorteos',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
+          'Historial del último año',
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 4),
         Text(
           lastUpdated == null
-              ? 'Resultados oficiales de SELAE'
+              ? '${draws.length} sorteos guardados en este móvil'
               : 'Actualizado ${_formatTime(lastUpdated!)} · Fuente: SELAE',
+        ),
+        if (notice != null) ...[
+          const SizedBox(height: 8),
+          Text(notice!, style: Theme.of(context).textTheme.bodySmall),
+        ],
+        const SizedBox(height: 16),
+        _StatisticsCard(statistics: GordoStatistics.fromDraws(draws)),
+        const SizedBox(height: 8),
+        Text(
+          'Sorteos',
+          style: Theme.of(context).textTheme.titleLarge
+              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 12),
         for (final draw in draws) _DrawCard(draw: draw),
@@ -406,6 +529,96 @@ class _HistoryPage extends StatelessWidget {
   String _formatTime(DateTime time) =>
       '${time.hour.toString().padLeft(2, '0')}:'
       '${time.minute.toString().padLeft(2, '0')}';
+}
+
+class _StatisticsCard extends StatelessWidget {
+  const _StatisticsCard({required this.statistics});
+
+  final GordoStatistics statistics;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Frecuencias · ${statistics.drawCount} sorteos',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Más y menos frecuentes en el último año. No predicen '
+              'resultados futuros.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 14),
+            _FrequencyGroup(
+              title: 'Números que más salen',
+              entries: statistics.mostFrequentNumbers(),
+            ),
+            const SizedBox(height: 10),
+            _FrequencyGroup(
+              title: 'Números que menos salen',
+              entries: statistics.leastFrequentNumbers(),
+            ),
+            const SizedBox(height: 10),
+            _FrequencyGroup(
+              title: 'Claves que más salen',
+              entries: statistics.mostFrequentClaves(),
+              prefix: 'Clave ',
+            ),
+            const SizedBox(height: 10),
+            _FrequencyGroup(
+              title: 'Claves que menos salen',
+              entries: statistics.leastFrequentClaves(),
+              prefix: 'Clave ',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FrequencyGroup extends StatelessWidget {
+  const _FrequencyGroup({
+    required this.title,
+    required this.entries,
+    this.prefix = '',
+  });
+
+  final String title;
+  final List<MapEntry<int, int>> entries;
+  final String prefix;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          children: [
+            for (final entry in entries)
+              Chip(
+                label: Text(
+                  '$prefix${entry.key.toString().padLeft(prefix.isEmpty ? 2 : 1, '0')} '
+                  '· ${entry.value} veces',
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 class _DrawCard extends StatelessWidget {
@@ -427,9 +640,8 @@ class _DrawCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     draw.formattedDate,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
                 Text(
@@ -504,17 +716,18 @@ class _SavedPage extends StatelessWidget {
       children: [
         Text(
           'Combinaciones guardadas',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 12),
         for (final combination in combinations)
           Card(
             margin: const EdgeInsets.only(bottom: 10),
             child: ListTile(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 4,
+              ),
               title: Wrap(
                 spacing: 6,
                 runSpacing: 6,
@@ -604,7 +817,10 @@ class _ManualCombinationPickerState extends State<_ManualCombinationPicker> {
               ),
             ),
             const SizedBox(height: 8),
-            Text('Elige la clave', style: Theme.of(context).textTheme.titleSmall),
+            Text(
+              'Elige la clave',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -720,10 +936,7 @@ class _MessageState extends StatelessWidget {
             ],
             if (onAction != null && actionLabel != null) ...[
               const SizedBox(height: 16),
-              FilledButton(
-                onPressed: onAction,
-                child: Text(actionLabel!),
-              ),
+              FilledButton(onPressed: onAction, child: Text(actionLabel!)),
             ],
           ],
         ),
