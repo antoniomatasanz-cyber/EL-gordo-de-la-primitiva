@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 
 import '../models/gordo_combination.dart';
@@ -15,14 +16,19 @@ class HomeScreen extends StatefulWidget {
     SelaeService? service,
     CombinationsStore? combinationsStore,
     DrawsStore? drawsStore,
+    Future<String> Function()? bundledHistoryLoader,
   }) : _service = service ?? SelaeService(),
        _combinationsStore = combinationsStore ?? CombinationsStore(),
        _drawsStore = drawsStore ?? DrawsStore(),
+       _bundledHistoryLoader =
+           bundledHistoryLoader ??
+           (() => rootBundle.loadString('assets/gordo_history.csv')),
        _ownsService = service == null;
 
   final SelaeService _service;
   final CombinationsStore _combinationsStore;
   final DrawsStore _drawsStore;
+  final Future<String> Function() _bundledHistoryLoader;
   final bool _ownsService;
 
   @override
@@ -33,13 +39,15 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedTab = 0;
   GordoCombination _currentCombination = GordoCombination.random();
   List<GordoCombination> _savedCombinations = [];
-  List<GordoDraw> _draws = [];
+  List<GordoDraw> _allDraws = [];
   bool _savedLoading = true;
   bool _historyLoading = false;
   bool _historyLoaded = false;
+  bool _showFullHistory = false;
   String? _savedError;
   String? _historyError;
   String? _historyNotice;
+  String? _historySource;
   DateTime? _lastUpdated;
 
   @override
@@ -93,22 +101,36 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    final recentSavedDraws = GordoStatistics.lastYear(savedDraws);
+    if (savedDraws.isEmpty) {
+      try {
+        final bundledCsv = await widget._bundledHistoryLoader();
+        final bundledDraws = const DrawImportParser().parse(bundledCsv);
+        savedDraws = await widget._drawsStore.merge(bundledDraws);
+        _historySource ??= 'Histórico incluido (Lotoideas)';
+      } catch (_) {
+        // Ignore bundled seed failure and fall back to online fetch.
+      }
+    } else {
+      _historySource ??= 'Guardado en este dispositivo';
+    }
+
     if (!mounted) return;
     setState(() {
-      _draws = recentSavedDraws;
+      _allDraws = savedDraws;
       _historyLoaded = true;
     });
 
     try {
-      final draws = await widget._service.fetchRecentDraws();
-      final mergedDraws = await widget._drawsStore.merge(draws);
+      final result = await widget._service.fetchHistory();
+      final mergedDraws = await widget._drawsStore.merge(result.draws);
       if (!mounted) return;
       setState(() {
-        _draws = GordoStatistics.lastYear(mergedDraws);
+        _allDraws = mergedDraws;
         _historyLoading = false;
         _historyLoaded = true;
         _lastUpdated = DateTime.now();
+        _historySource = result.sourceName;
+        _historyError = null;
         _historyNotice = null;
       });
     } catch (error) {
@@ -116,12 +138,12 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _historyLoading = false;
         _historyLoaded = true;
-        if (_draws.isEmpty) {
+        if (_allDraws.isEmpty) {
           _historyError = 'No se pudo actualizar el historial: $error';
         } else {
           _historyNotice =
-              'No se pudo actualizar desde SELAE. Se muestran los sorteos '
-              'guardados en este móvil.';
+              'Sin conexión para actualizar en línea. Se muestran los sorteos '
+              'guardados en este dispositivo.';
         }
       });
     }
@@ -166,9 +188,10 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       final recent = GordoStatistics.lastYear(merged);
       setState(() {
-        _draws = recent;
+        _allDraws = merged;
         _historyLoaded = true;
         _historyError = null;
+        _historySource = 'Importación manual';
         _historyNotice =
             'Importados ${imported.length} sorteos. '
             'Se muestran ${recent.length} del último año.';
@@ -176,7 +199,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        if (_draws.isEmpty) {
+        if (_allDraws.isEmpty) {
           _historyError = 'No se pudo importar el archivo: $error';
           _historyLoaded = true;
         } else {
@@ -296,11 +319,16 @@ class _HomeScreenState extends State<HomeScreen> {
             onSave: () => _saveCombination(_currentCombination),
           ),
           _HistoryPage(
-            draws: _draws,
+            allDraws: _allDraws,
+            showFullHistory: _showFullHistory,
+            onTogglePeriod: (full) {
+              setState(() => _showFullHistory = full);
+            },
             isLoading: _historyLoading,
             isLoaded: _historyLoaded,
             error: _historyError,
             notice: _historyNotice,
+            sourceName: _historySource,
             lastUpdated: _lastUpdated,
             onImport: _importHistory,
           ),
@@ -439,38 +467,44 @@ class _GeneratorPage extends StatelessWidget {
 
 class _HistoryPage extends StatelessWidget {
   const _HistoryPage({
-    required this.draws,
+    required this.allDraws,
+    required this.showFullHistory,
+    required this.onTogglePeriod,
     required this.isLoading,
     required this.isLoaded,
     required this.error,
     required this.notice,
+    required this.sourceName,
     required this.lastUpdated,
     required this.onImport,
   });
 
-  final List<GordoDraw> draws;
+  final List<GordoDraw> allDraws;
+  final bool showFullHistory;
+  final ValueChanged<bool> onTogglePeriod;
   final bool isLoading;
   final bool isLoaded;
   final String? error;
   final String? notice;
+  final String? sourceName;
   final DateTime? lastUpdated;
   final VoidCallback onImport;
 
   @override
   Widget build(BuildContext context) {
-    if (isLoading && draws.isEmpty) {
+    if (isLoading && allDraws.isEmpty) {
       return const Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             CircularProgressIndicator(),
             SizedBox(height: 14),
-            Text('Consultando los resultados oficiales...'),
+            Text('Consultando el historial de sorteos...'),
           ],
         ),
       );
     }
-    if (error != null && draws.isEmpty) {
+    if (error != null && allDraws.isEmpty) {
       return _MessageState(
         icon: Icons.cloud_off_outlined,
         message: error!,
@@ -478,11 +512,11 @@ class _HistoryPage extends StatelessWidget {
         onAction: onImport,
       );
     }
-    if (isLoaded && draws.isEmpty) {
+    if (isLoaded && allDraws.isEmpty) {
       return _MessageState(
         icon: Icons.event_busy_outlined,
         message:
-            'No hay sorteos guardados del último año. Pega el contenido de '
+            'No hay sorteos guardados. Pega el contenido de '
             'un archivo CSV o JSON con los resultados y sus fechas.',
         actionLabel: 'Pegar resultados',
         onAction: onImport,
@@ -494,35 +528,77 @@ class _HistoryPage extends StatelessWidget {
       );
     }
 
-    return ListView(
+    final draws = showFullHistory
+        ? allDraws
+        : GordoStatistics.lastYear(allDraws);
+    final statsSource = draws.isNotEmpty ? draws : allDraws;
+    final statistics = GordoStatistics.fromDraws(statsSource);
+
+    return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-      children: [
-        Text(
-          'Historial del último año',
-          style: Theme.of(context).textTheme.headlineSmall
-              ?.copyWith(fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          lastUpdated == null
-              ? '${draws.length} sorteos guardados en este móvil'
-              : 'Actualizado ${_formatTime(lastUpdated!)} · Fuente: SELAE',
-        ),
-        if (notice != null) ...[
-          const SizedBox(height: 8),
-          Text(notice!, style: Theme.of(context).textTheme.bodySmall),
-        ],
-        const SizedBox(height: 16),
-        _StatisticsCard(statistics: GordoStatistics.fromDraws(draws)),
-        const SizedBox(height: 8),
-        Text(
-          'Sorteos',
-          style: Theme.of(context).textTheme.titleLarge
-              ?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 12),
-        for (final draw in draws) _DrawCard(draw: draw),
-      ],
+      itemCount: draws.length + 1,
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                showFullHistory
+                    ? 'Histórico completo'
+                    : 'Historial del último año',
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                lastUpdated == null
+                    ? '${allDraws.length} sorteos guardados · '
+                          'Fuente: ${sourceName ?? 'Local'}'
+                    : 'Actualizado ${_formatTime(lastUpdated!)} · '
+                          'Fuente: ${sourceName ?? 'Lotoideas'}',
+              ),
+              if (notice != null) ...[
+                const SizedBox(height: 8),
+                Text(notice!, style: Theme.of(context).textTheme.bodySmall),
+              ],
+              const SizedBox(height: 12),
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Último año')),
+                  ButtonSegment(
+                    value: true,
+                    label: Text('Histórico completo'),
+                  ),
+                ],
+                selected: {showFullHistory},
+                onSelectionChanged: (selection) =>
+                    onTogglePeriod(selection.first),
+              ),
+              const SizedBox(height: 16),
+              _StatisticsCard(
+                statistics: statistics,
+                showFullHistory: showFullHistory,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Sorteos (${draws.length})',
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 12),
+              if (draws.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    'No hay sorteos en los últimos 12 meses. Cambia a '
+                    '«Histórico completo» para ver todos los sorteos.',
+                  ),
+                ),
+            ],
+          );
+        }
+        return _DrawCard(draw: draws[index - 1]);
+      },
     );
   }
 
@@ -532,9 +608,13 @@ class _HistoryPage extends StatelessWidget {
 }
 
 class _StatisticsCard extends StatelessWidget {
-  const _StatisticsCard({required this.statistics});
+  const _StatisticsCard({
+    required this.statistics,
+    required this.showFullHistory,
+  });
 
   final GordoStatistics statistics;
+  final bool showFullHistory;
 
   @override
   Widget build(BuildContext context) {
@@ -551,8 +631,11 @@ class _StatisticsCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'Más y menos frecuentes en el último año. No predicen '
-              'resultados futuros.',
+              showFullHistory
+                  ? 'Más y menos frecuentes desde 2005. No predicen '
+                        'resultados futuros.'
+                  : 'Más y menos frecuentes en el último año. No predicen '
+                        'resultados futuros.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 14),

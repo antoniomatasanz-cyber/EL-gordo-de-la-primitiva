@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../models/gordo_draw.dart';
+import 'draw_import_parser.dart';
 
 class SelaeException implements Exception {
   const SelaeException(this.message);
@@ -13,16 +14,91 @@ class SelaeException implements Exception {
   String toString() => message;
 }
 
-class SelaeService {
-  SelaeService({http.Client? client}) : _client = client ?? http.Client();
+class DrawHistoryResult {
+  const DrawHistoryResult({
+    required this.draws,
+    required this.sourceName,
+  });
 
-  static const _host = 'www.loteriasyapuestas.es';
+  final List<GordoDraw> draws;
+  final String sourceName;
+}
+
+class SelaeService {
+  SelaeService({
+    http.Client? client,
+    DrawImportParser? parser,
+  }) : _client = client ?? http.Client(),
+       _parser = parser ?? const DrawImportParser();
+
+  static final Uri lotoideasCsvUri = Uri.parse(
+    'https://docs.google.com/spreadsheets/d/e/'
+    '2PACX-1vRR678qNlN_3p2dAxRG0LULS6EYmBbEmpfVhCEmsYky6eiuEH3o_mCRc4c2_EevPru_3BJfSV0QwpG8/'
+    'pub?output=csv',
+  );
+  static const _selaeHost = 'www.loteriasyapuestas.es';
+
   final http.Client _client;
+  final DrawImportParser _parser;
+
+  Future<DrawHistoryResult> fetchHistory({DateTime? today}) async {
+    Object? primaryError;
+    try {
+      final draws = await _fetchFromLotoideas();
+      return DrawHistoryResult(draws: draws, sourceName: 'Lotoideas');
+    } catch (error) {
+      primaryError = error;
+    }
+
+    try {
+      final draws = await _fetchFromSelae(today: today);
+      return DrawHistoryResult(draws: draws, sourceName: 'SELAE');
+    } catch (fallbackError) {
+      throw SelaeException(
+        'No se pudo actualizar el historial en línea '
+        '($primaryError; respaldo: $fallbackError).',
+      );
+    }
+  }
 
   Future<List<GordoDraw>> fetchRecentDraws({DateTime? today}) async {
+    final result = await fetchHistory(today: today);
+    return result.draws;
+  }
+
+  Future<List<GordoDraw>> _fetchFromLotoideas() async {
+    final response = await _client
+        .get(
+          lotoideasCsvUri,
+          headers: const {
+            'Accept': 'text/csv, text/plain;q=0.9, */*;q=0.8',
+            'Accept-Language': 'es-ES,es;q=0.9',
+          },
+        )
+        .timeout(const Duration(seconds: 20));
+
+    if (response.statusCode != 200) {
+      throw SelaeException(
+        'Lotoideas devolvió HTTP ${response.statusCode}.',
+      );
+    }
+
+    final csvText = utf8.decode(response.bodyBytes, allowMalformed: true);
+    try {
+      final draws = _parser.parse(csvText)
+        ..sort((left, right) => right.date.compareTo(left.date));
+      return draws;
+    } on FormatException catch (error) {
+      throw SelaeException(
+        'Lotoideas devolvió un CSV con formato inesperado: ${error.message}',
+      );
+    }
+  }
+
+  Future<List<GordoDraw>> _fetchFromSelae({DateTime? today}) async {
     final end = today ?? DateTime.now();
     final start = DateTime(end.year - 1, end.month, end.day);
-    final uri = Uri.https(_host, '/servicios/buscadorSorteos', {
+    final uri = Uri.https(_selaeHost, '/servicios/buscadorSorteos', {
       'game_id': 'ELGR',
       'celebrados': 'true',
       'fechaInicioInclusiva': _formatDate(start),
@@ -35,7 +111,8 @@ class SelaeService {
           headers: const {
             'Accept': 'application/json, text/plain, */*',
             'Accept-Language': 'es-ES,es;q=0.9',
-            'User-Agent': 'Mozilla/5.0 (Android 14; Mobile) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36',
+            'User-Agent':
+                'Mozilla/5.0 (Android 14; Mobile) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36',
             'Referer':
                 'https://www.loteriasyapuestas.es/es/el-gordo-de-la-primitiva',
           },
@@ -44,8 +121,7 @@ class SelaeService {
 
     if (response.statusCode != 200) {
       throw SelaeException(
-        'SELAE no permitió consultar el historial (HTTP ${response.statusCode}). '
-        'Inténtalo de nuevo más tarde.',
+        'SELAE no permitió consultar el historial (HTTP ${response.statusCode}).',
       );
     }
 
