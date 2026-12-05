@@ -32,9 +32,57 @@ void main() {
     expect(result.draws.first.combination.clave, 4);
   });
 
-  test('falls back to SELAE when primary Lotoideas source fails', () async {
+  test('falls back to ElGordoDeLaPrimitiva.com.es when Lotoideas fails', () async {
     final client = MockClient((request) async {
       if (request.url.host == 'docs.google.com') {
+        return http.Response('unavailable', 503);
+      }
+      expect(request.url.host, 'www.elgordodelaprimitiva.com.es');
+      if (request.url.path.endsWith('sorteos-2026.html')) {
+        return http.Response('''
+<table>
+  <tr>
+    <td>48 </td><td>48</td><td>29-nov</td>
+    <td>15</td><td>23</td><td>24</td><td>41</td><td>45</td><td>7</td>
+  </tr>
+  <tr>
+    <td>50</td><td>50</td><td>13-dic</td>
+    <td><br></td><td><br></td><td><br></td><td><br></td><td><br></td><td><br></td>
+  </tr>
+</table>
+''', 200);
+      }
+      if (request.url.path.endsWith('sorteos-2025.html')) {
+        return http.Response('''
+<table>
+  <tr>
+    <td>52 </td><td>52</td><td>28-dic</td>
+    <td>11</td><td>19</td><td>20</td><td>36</td><td>38</td><td>0</td>
+  </tr>
+</table>
+''', 200);
+      }
+      return http.Response('not found', 404);
+    });
+    final service = SelaeService(client: client);
+    addTearDown(service.close);
+
+    final result = await service.fetchHistory(today: DateTime(2026, 12, 5));
+
+    expect(result.sourceName, 'ElGordoDeLaPrimitiva.com.es');
+    expect(result.draws.map((draw) => draw.formattedDate), [
+      '29/11/2026',
+      '28/12/2025',
+    ]);
+    expect(result.draws.first.combination.numbers, [15, 23, 24, 41, 45]);
+    expect(result.draws.first.combination.clave, 7);
+    expect(result.draws.last.combination.clave, 0);
+  });
+
+  test('falls back to SELAE when both non-official sources fail', () async {
+    final client = MockClient((request) async {
+      if (request.url.host == 'docs.google.com' ||
+          request.url.host == 'www.elgordodelaprimitiva.com.es') {
         return http.Response('unavailable', 503);
       }
       expect(request.url.host, 'www.loteriasyapuestas.es');

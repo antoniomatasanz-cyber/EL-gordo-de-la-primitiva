@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../models/gordo_combination.dart';
 import '../models/gordo_draw.dart';
 import 'draw_import_parser.dart';
 
@@ -36,29 +37,61 @@ class SelaeService {
     '2PACX-1vRR678qNlN_3p2dAxRG0LULS6EYmBbEmpfVhCEmsYky6eiuEH3o_mCRc4c2_EevPru_3BJfSV0QwpG8/'
     'pub?output=csv',
   );
+  static Uri elGordoYearUri(int year) => Uri.https(
+    'www.elgordodelaprimitiva.com.es',
+    '/gordoprimitiva/sorteos-$year.html',
+  );
   static const _selaeHost = 'www.loteriasyapuestas.es';
+
+  static const _spanishMonths = {
+    'ene': 1,
+    'feb': 2,
+    'mar': 3,
+    'abr': 4,
+    'may': 5,
+    'jun': 6,
+    'jul': 7,
+    'ago': 8,
+    'sep': 9,
+    'sept': 9,
+    'oct': 10,
+    'nov': 11,
+    'dic': 12,
+  };
 
   final http.Client _client;
   final DrawImportParser _parser;
 
   Future<DrawHistoryResult> fetchHistory({DateTime? today}) async {
-    Object? primaryError;
+    final errors = <String>[];
+
     try {
       final draws = await _fetchFromLotoideas();
       return DrawHistoryResult(draws: draws, sourceName: 'Lotoideas');
     } catch (error) {
-      primaryError = error;
+      errors.add('Lotoideas: $error');
+    }
+
+    try {
+      final draws = await _fetchFromElGordoComEs(today: today);
+      return DrawHistoryResult(
+        draws: draws,
+        sourceName: 'ElGordoDeLaPrimitiva.com.es',
+      );
+    } catch (error) {
+      errors.add('ElGordoDeLaPrimitiva.com.es: $error');
     }
 
     try {
       final draws = await _fetchFromSelae(today: today);
       return DrawHistoryResult(draws: draws, sourceName: 'SELAE');
-    } catch (fallbackError) {
-      throw SelaeException(
-        'No se pudo actualizar el historial en línea '
-        '($primaryError; respaldo: $fallbackError).',
-      );
+    } catch (error) {
+      errors.add('SELAE: $error');
     }
+
+    throw SelaeException(
+      'No se pudo actualizar el historial en línea (${errors.join('; ')}).',
+    );
   }
 
   Future<List<GordoDraw>> fetchRecentDraws({DateTime? today}) async {
@@ -79,7 +112,7 @@ class SelaeService {
 
     if (response.statusCode != 200) {
       throw SelaeException(
-        'Lotoideas devolvió HTTP ${response.statusCode}.',
+        'HTTP ${response.statusCode}',
       );
     }
 
@@ -89,10 +122,88 @@ class SelaeService {
         ..sort((left, right) => right.date.compareTo(left.date));
       return draws;
     } on FormatException catch (error) {
-      throw SelaeException(
-        'Lotoideas devolvió un CSV con formato inesperado: ${error.message}',
+      throw SelaeException('CSV inesperado: ${error.message}');
+    }
+  }
+
+  Future<List<GordoDraw>> _fetchFromElGordoComEs({DateTime? today}) async {
+    final end = today ?? DateTime.now();
+    final draws = <GordoDraw>[];
+
+    for (final year in [end.year, end.year - 1]) {
+      final response = await _client
+          .get(
+            elGordoYearUri(year),
+            headers: const {
+              'Accept': 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+              'Accept-Language': 'es-ES,es;q=0.9',
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+
+      if (response.statusCode != 200) {
+        throw SelaeException('HTTP ${response.statusCode} ($year)');
+      }
+
+      final html = utf8.decode(response.bodyBytes, allowMalformed: true);
+      draws.addAll(_parseElGordoHtmlYear(html, year));
+    }
+
+    if (draws.isEmpty) {
+      throw const SelaeException('No se encontraron sorteos válidos.');
+    }
+    draws.sort((left, right) => right.date.compareTo(left.date));
+    return draws;
+  }
+
+  List<GordoDraw> _parseElGordoHtmlYear(String html, int year) {
+    final rowPattern = RegExp(
+      r'<tr>\s*'
+      r'<td>\s*\d+\s*</td>\s*'
+      r'<td>\s*\d+\s*</td>\s*'
+      r'<td>\s*(\d{1,2})-([a-zA-Z]{3,4})\s*</td>\s*'
+      r'<td>\s*(\d{1,2})\s*</td>\s*'
+      r'<td>\s*(\d{1,2})\s*</td>\s*'
+      r'<td>\s*(\d{1,2})\s*</td>\s*'
+      r'<td>\s*(\d{1,2})\s*</td>\s*'
+      r'<td>\s*(\d{1,2})\s*</td>\s*'
+      r'<td>\s*(\d)\s*</td>\s*'
+      r'</tr>',
+      caseSensitive: false,
+      dotAll: true,
+    );
+
+    final draws = <GordoDraw>[];
+    for (final match in rowPattern.allMatches(html)) {
+      final day = int.parse(match.group(1)!);
+      final monthKey = match.group(2)!.toLowerCase();
+      final month = _spanishMonths[monthKey];
+      if (month == null) continue;
+
+      final date = DateTime(year, month, day);
+      if (date.year != year || date.month != month || date.day != day) {
+        continue;
+      }
+
+      final numbers = [
+        for (var i = 3; i <= 7; i++) int.parse(match.group(i)!),
+      ];
+      final clave = int.parse(match.group(8)!);
+      final combination = GordoCombination(numbers: numbers, clave: clave);
+      final dateKey =
+          '${year.toString().padLeft(4, '0')}-'
+          '${month.toString().padLeft(2, '0')}-'
+          '${day.toString().padLeft(2, '0')}';
+
+      draws.add(
+        GordoDraw(
+          id: '$dateKey:${combination.key}',
+          date: date,
+          combination: combination,
+        ),
       );
     }
+    return draws;
   }
 
   Future<List<GordoDraw>> _fetchFromSelae({DateTime? today}) async {
@@ -120,9 +231,7 @@ class SelaeService {
         .timeout(const Duration(seconds: 20));
 
     if (response.statusCode != 200) {
-      throw SelaeException(
-        'SELAE no permitió consultar el historial (HTTP ${response.statusCode}).',
-      );
+      throw SelaeException('HTTP ${response.statusCode}');
     }
 
     final Object? decoded;
