@@ -1,0 +1,733 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../models/gordo_combination.dart';
+import '../models/gordo_draw.dart';
+import '../services/combinations_store.dart';
+import '../services/selae_service.dart';
+import '../widgets/gordo_logo.dart';
+
+class HomeScreen extends StatefulWidget {
+  HomeScreen({
+    super.key,
+    SelaeService? service,
+    CombinationsStore? combinationsStore,
+  })  : _service = service ?? SelaeService(),
+        _combinationsStore = combinationsStore ?? CombinationsStore(),
+        _ownsService = service == null;
+
+  final SelaeService _service;
+  final CombinationsStore _combinationsStore;
+  final bool _ownsService;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  int _selectedTab = 0;
+  GordoCombination _currentCombination = GordoCombination.random();
+  List<GordoCombination> _savedCombinations = [];
+  List<GordoDraw> _draws = [];
+  bool _savedLoading = true;
+  bool _historyLoading = false;
+  bool _historyLoaded = false;
+  String? _savedError;
+  String? _historyError;
+  DateTime? _lastUpdated;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedCombinations();
+  }
+
+  @override
+  void dispose() {
+    if (widget._ownsService) widget._service.close();
+    super.dispose();
+  }
+
+  Future<void> _loadSavedCombinations() async {
+    try {
+      final saved = await widget._combinationsStore.load();
+      if (!mounted) return;
+      setState(() {
+        _savedCombinations = saved;
+        _savedLoading = false;
+        _savedError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _savedLoading = false;
+        _savedError = 'No se pudieron leer las combinaciones: $error';
+      });
+    }
+  }
+
+  Future<void> _loadHistory() async {
+    if (_historyLoading) return;
+    setState(() {
+      _historyLoading = true;
+      _historyError = null;
+    });
+    try {
+      final draws = await widget._service.fetchRecentDraws();
+      if (!mounted) return;
+      setState(() {
+        _draws = draws;
+        _historyLoading = false;
+        _historyLoaded = true;
+        _lastUpdated = DateTime.now();
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _historyLoading = false;
+        _historyLoaded = true;
+        _historyError = 'No se pudo actualizar el historial: $error';
+      });
+    }
+  }
+
+  Future<void> _saveCombination(GordoCombination combination) async {
+    if (_savedLoading) return;
+    if (_savedCombinations.contains(combination)) {
+      _showMessage('Esa combinación ya está guardada.');
+      return;
+    }
+    try {
+      final saved = await widget._combinationsStore.save(combination);
+      if (!mounted) return;
+      setState(() => _savedCombinations = saved);
+      _showMessage('Combinación guardada.');
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage('No se pudo guardar la combinación: $error');
+    }
+  }
+
+  Future<void> _deleteCombination(GordoCombination combination) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Eliminar combinación'),
+        content: const Text('¿Quieres quitar esta combinación de Guardadas?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      final saved = await widget._combinationsStore.delete(combination);
+      if (!mounted) return;
+      setState(() => _savedCombinations = saved);
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage('No se pudo eliminar la combinación: $error');
+    }
+  }
+
+  Future<void> _chooseCombination() async {
+    final selected = await showModalBottomSheet<GordoCombination>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => const _ManualCombinationPicker(),
+    );
+    if (selected != null && mounted) {
+      setState(() => _currentCombination = selected);
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _selectTab(int index) {
+    setState(() => _selectedTab = index);
+    if (index == 1 && !_historyLoaded) _loadHistory();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 16,
+        title: const Row(
+          children: [
+            GordoLogo(size: 38, showTitle: false),
+            SizedBox(width: 10),
+            Text('GordoSimple Pro'),
+          ],
+        ),
+        actions: [
+          if (_selectedTab == 1)
+            IconButton(
+              onPressed: _historyLoading ? null : _loadHistory,
+              tooltip: 'Actualizar historial',
+              icon: const Icon(Icons.refresh),
+            ),
+        ],
+      ),
+      body: IndexedStack(
+        index: _selectedTab,
+        children: [
+          _GeneratorPage(
+            combination: _currentCombination,
+            onGenerate: () {
+              setState(() => _currentCombination = GordoCombination.random());
+            },
+            onChoose: _chooseCombination,
+            onSave: () => _saveCombination(_currentCombination),
+          ),
+          _HistoryPage(
+            draws: _draws,
+            isLoading: _historyLoading,
+            isLoaded: _historyLoaded,
+            error: _historyError,
+            lastUpdated: _lastUpdated,
+            onRetry: _loadHistory,
+          ),
+          _SavedPage(
+            combinations: _savedCombinations,
+            isLoading: _savedLoading,
+            error: _savedError,
+            onRetry: _loadSavedCombinations,
+            onDelete: _deleteCombination,
+            onUse: (combination) {
+              setState(() {
+                _currentCombination = combination;
+                _selectedTab = 0;
+              });
+            },
+          ),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedTab,
+        onDestinationSelected: _selectTab,
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.casino_outlined),
+            selectedIcon: Icon(Icons.casino),
+            label: 'Generar',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.history_outlined),
+            selectedIcon: Icon(Icons.history),
+            label: 'Historial',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.bookmarks_outlined),
+            selectedIcon: Icon(Icons.bookmarks),
+            label: 'Guardadas',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GeneratorPage extends StatelessWidget {
+  const _GeneratorPage({
+    required this.combination,
+    required this.onGenerate,
+    required this.onChoose,
+    required this.onSave,
+  });
+
+  final GordoCombination combination;
+  final VoidCallback onGenerate;
+  final VoidCallback onChoose;
+  final VoidCallback onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+      children: [
+        Text(
+          'Tu combinación',
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Elige 5 números del 1 al 54 y una clave del 0 al 9.',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        const SizedBox(height: 24),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 18),
+            child: Column(
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 10,
+                  children: [
+                    for (final number in combination.numbers)
+                      _NumberBall(number: number),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      'Clave',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(width: 12),
+                    _NumberBall(number: combination.clave, isClave: true),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        SizedBox(
+          height: 52,
+          child: FilledButton.icon(
+            onPressed: onGenerate,
+            icon: const Icon(Icons.casino_outlined),
+            label: const Text('Generar combinación'),
+          ),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: onChoose,
+          icon: const Icon(Icons.tune),
+          label: const Text('Elegir mis números'),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: onSave,
+          icon: const Icon(Icons.bookmark_add_outlined),
+          label: const Text('Guardar combinación'),
+        ),
+        const SizedBox(height: 22),
+        const Center(
+          child: Text(
+            'La combinación se guarda solo en este dispositivo. '
+            'El azar no predice ni aumenta la probabilidad de ganar.',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HistoryPage extends StatelessWidget {
+  const _HistoryPage({
+    required this.draws,
+    required this.isLoading,
+    required this.isLoaded,
+    required this.error,
+    required this.lastUpdated,
+    required this.onRetry,
+  });
+
+  final List<GordoDraw> draws;
+  final bool isLoading;
+  final bool isLoaded;
+  final String? error;
+  final DateTime? lastUpdated;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLoading) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 14),
+            Text('Consultando los resultados oficiales...'),
+          ],
+        ),
+      );
+    }
+    if (error != null) {
+      return _MessageState(
+        icon: Icons.cloud_off_outlined,
+        message: error!,
+        actionLabel: 'Reintentar',
+        onAction: onRetry,
+      );
+    }
+    if (isLoaded && draws.isEmpty) {
+      return const _MessageState(
+        icon: Icons.event_busy_outlined,
+        message: 'SELAE no devolvió sorteos en el periodo consultado.',
+      );
+    }
+    if (!isLoaded) {
+      return const Center(child: Text('Abre Historial para consultar los sorteos.'));
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      children: [
+        Text(
+          'Historial de sorteos',
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          lastUpdated == null
+              ? 'Resultados oficiales de SELAE'
+              : 'Actualizado ${_formatTime(lastUpdated!)} · Fuente: SELAE',
+        ),
+        const SizedBox(height: 12),
+        for (final draw in draws) _DrawCard(draw: draw),
+      ],
+    );
+  }
+
+  String _formatTime(DateTime time) =>
+      '${time.hour.toString().padLeft(2, '0')}:'
+      '${time.minute.toString().padLeft(2, '0')}';
+}
+
+class _DrawCard extends StatelessWidget {
+  const _DrawCard({required this.draw});
+
+  final GordoDraw draw;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    draw.formattedDate,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ),
+                Text(
+                  'Sorteo ${draw.id}',
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 7,
+              runSpacing: 8,
+              children: [
+                for (final number in draw.combination.numbers)
+                  _NumberBall(number: number, compact: true),
+                _NumberBall(
+                  number: draw.combination.clave,
+                  isClave: true,
+                  compact: true,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            const Text('La última bola corresponde a la clave.'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SavedPage extends StatelessWidget {
+  const _SavedPage({
+    required this.combinations,
+    required this.isLoading,
+    required this.error,
+    required this.onRetry,
+    required this.onDelete,
+    required this.onUse,
+  });
+
+  final List<GordoCombination> combinations;
+  final bool isLoading;
+  final String? error;
+  final VoidCallback onRetry;
+  final ValueChanged<GordoCombination> onDelete;
+  final ValueChanged<GordoCombination> onUse;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (error != null) {
+      return _MessageState(
+        icon: Icons.bookmark_border,
+        message: error!,
+        actionLabel: 'Reintentar',
+        onAction: onRetry,
+      );
+    }
+    if (combinations.isEmpty) {
+      return const _MessageState(
+        icon: Icons.bookmarks_outlined,
+        message: 'Aún no tienes combinaciones guardadas.',
+        detail: 'Genera o elige una combinación y pulsa «Guardar combinación».',
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      children: [
+        Text(
+          'Combinaciones guardadas',
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+        ),
+        const SizedBox(height: 12),
+        for (final combination in combinations)
+          Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            child: ListTile(
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              title: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final number in combination.numbers)
+                    _NumberBall(number: number, compact: true),
+                  _NumberBall(
+                    number: combination.clave,
+                    isClave: true,
+                    compact: true,
+                  ),
+                ],
+              ),
+              subtitle: const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text('Toca para cargar en Generar'),
+              ),
+              onTap: () => onUse(combination),
+              trailing: IconButton(
+                tooltip: 'Eliminar combinación',
+                onPressed: () => onDelete(combination),
+                icon: const Icon(Icons.delete_outline),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ManualCombinationPicker extends StatefulWidget {
+  const _ManualCombinationPicker();
+
+  @override
+  State<_ManualCombinationPicker> createState() =>
+      _ManualCombinationPickerState();
+}
+
+class _ManualCombinationPickerState extends State<_ManualCombinationPicker> {
+  final Set<int> _selected = {};
+  int _clave = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.84,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Elige 5 números',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 4),
+            Text('${_selected.length} de 5 seleccionados'),
+            const SizedBox(height: 10),
+            Expanded(
+              child: GridView.builder(
+                itemCount: 54,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 6,
+                  mainAxisSpacing: 5,
+                  crossAxisSpacing: 5,
+                ),
+                itemBuilder: (context, index) {
+                  final number = index + 1;
+                  final selected = _selected.contains(number);
+                  return ChoiceChip(
+                    label: Text('$number'),
+                    selected: selected,
+                    onSelected: (value) {
+                      setState(() {
+                        if (value && _selected.length < 5) {
+                          _selected.add(number);
+                        } else {
+                          _selected.remove(number);
+                        }
+                      });
+                    },
+                    labelPadding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text('Elige la clave', style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                for (var key = 0; key <= 9; key++)
+                  ChoiceChip(
+                    label: Text('$key'),
+                    selected: _clave == key,
+                    onSelected: (_) => setState(() => _clave = key),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _selected.length == 5
+                    ? () {
+                        Navigator.pop(
+                          context,
+                          GordoCombination(
+                            numbers: _selected.toList(),
+                            clave: _clave,
+                          ),
+                        );
+                      }
+                    : null,
+                child: const Text('Usar esta combinación'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NumberBall extends StatelessWidget {
+  const _NumberBall({
+    required this.number,
+    this.isClave = false,
+    this.compact = false,
+  });
+
+  final int number;
+  final bool isClave;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = compact ? 40.0 : 52.0;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: isClave ? const Color(0xFFD8B355) : Colors.white,
+        border: Border.all(
+          color: isClave ? const Color(0xFFAA7D1E) : const Color(0xFFD6C7A4),
+          width: 1.5,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x12000000),
+            blurRadius: 4,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Text(
+        number.toString().padLeft(2, '0'),
+        style: TextStyle(
+          color: const Color(0xFF61212B),
+          fontWeight: FontWeight.w800,
+          fontSize: compact ? 14 : 18,
+        ),
+      ),
+    );
+  }
+}
+
+class _MessageState extends StatelessWidget {
+  const _MessageState({
+    required this.icon,
+    required this.message,
+    this.detail,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final String message;
+  final String? detail;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 52, color: const Color(0xFF8B2433)),
+            const SizedBox(height: 12),
+            Text(message, textAlign: TextAlign.center),
+            if (detail != null) ...[
+              const SizedBox(height: 6),
+              Text(detail!, textAlign: TextAlign.center),
+            ],
+            if (onAction != null && actionLabel != null) ...[
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: onAction,
+                child: Text(actionLabel!),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
