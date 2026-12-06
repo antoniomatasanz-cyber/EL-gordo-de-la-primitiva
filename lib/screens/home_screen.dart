@@ -37,7 +37,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedTab = 0;
-  GordoCombination _currentCombination = GordoCombination.random();
+  GordoCombination? _currentCombination;
   List<GordoCombination> _savedCombinations = [];
   List<GordoDraw> _allDraws = [];
   bool _savedLoading = true;
@@ -212,8 +212,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _saveCombination(GordoCombination combination) async {
-    if (_savedLoading) return;
+  Future<void> _saveCombination(GordoCombination? combination) async {
+    if (combination == null || _savedLoading) return;
     if (_savedCombinations.contains(combination)) {
       _showMessage('Esa combinación ya está guardada.');
       return;
@@ -397,7 +397,7 @@ class _GeneratorPage extends StatelessWidget {
     required this.onSave,
   });
 
-  final GordoCombination combination;
+  final GordoCombination? combination;
   final GordoStatistics? statistics;
   final bool showFullHistory;
   final ValueChanged<bool> onTogglePeriod;
@@ -437,48 +437,57 @@ class _GeneratorPage extends StatelessWidget {
         Card(
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 18),
-            child: Column(
-              children: [
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 10,
-                  runSpacing: 12,
-                  children: [
-                    for (final number in combination.numbers)
-                      _BallWithFrequency(
-                        number: number,
-                        count: statistics?.numberCounts[number],
-                        temperature: _temperatureLabel(
-                          number,
-                          hot: hotNumbers,
-                          cold: coldNumbers,
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'Clave',
-                      style: Theme.of(context).textTheme.titleMedium,
+            child: combination == null
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Text(
+                      'No hay ninguna combinación generada todavía.\nPulsa el botón de abajo para empezar.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 15, color: Colors.black54),
                     ),
-                    const SizedBox(width: 12),
-                    _BallWithFrequency(
-                      number: combination.clave,
-                      isClave: true,
-                      count: statistics?.claveCounts[combination.clave],
-                      temperature: _temperatureLabel(
-                        combination.clave,
-                        hot: hotClaves,
-                        cold: coldClaves,
+                  )
+                : Column(
+                    children: [
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 10,
+                        runSpacing: 12,
+                        children: [
+                          for (final number in combination!.numbers)
+                            _BallWithFrequency(
+                              number: number,
+                              count: statistics?.numberCounts[number],
+                              temperature: _temperatureLabel(
+                                number,
+                                hot: hotNumbers,
+                                cold: coldNumbers,
+                              ),
+                            ),
+                        ],
                       ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                      const SizedBox(height: 20),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'Clave',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(width: 12),
+                          _BallWithFrequency(
+                            number: combination!.clave,
+                            isClave: true,
+                            count: statistics?.claveCounts[combination!.clave],
+                            temperature: _temperatureLabel(
+                              combination!.clave,
+                              hot: hotClaves,
+                              cold: coldClaves,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
           ),
         ),
         const SizedBox(height: 18),
@@ -498,7 +507,7 @@ class _GeneratorPage extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         OutlinedButton.icon(
-          onPressed: onSave,
+          onPressed: combination != null ? onSave : null,
           icon: const Icon(Icons.bookmark_add_outlined),
           label: const Text('Guardar combinación'),
         ),

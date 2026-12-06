@@ -42,7 +42,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Combination card immediately shows draw counts for generated numbers.
+      await tester.tap(find.text('Generar combinación'));
+      await tester.pumpAndSettle();
+
+      // Combination card shows draw counts for generated numbers.
       expect(
         find.byWidgetPredicate(
           (widget) =>
