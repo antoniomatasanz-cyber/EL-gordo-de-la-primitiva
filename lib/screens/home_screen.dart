@@ -215,15 +215,28 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _saveCombination(GordoCombination? combination) async {
     if (combination == null || _savedLoading) return;
-    if (_savedCombinations.contains(combination)) {
+    final periodDraws = _showFullHistory
+        ? _allDraws
+        : GordoStatistics.lastYear(_allDraws);
+    final statsDraws = periodDraws.isNotEmpty ? periodDraws : _allDraws;
+    final statistics = statsDraws.isEmpty
+        ? null
+        : GordoStatistics.fromDraws(statsDraws);
+
+    final toSave = combination.withStats(
+      strategy: combination.strategy ?? 'Guardada',
+      statistics: statistics,
+    );
+
+    if (_savedCombinations.contains(toSave)) {
       _showMessage('Esa combinación ya está guardada.');
       return;
     }
     try {
-      final saved = await widget._combinationsStore.save(combination);
+      final saved = await widget._combinationsStore.save(toSave);
       if (!mounted) return;
       setState(() => _savedCombinations = saved);
-      _showMessage('Combinación guardada.');
+      _showMessage('Combinación guardada con todas sus características.');
     } catch (error) {
       if (!mounted) return;
       _showMessage('No se pudo guardar la combinación: $error');
@@ -373,6 +386,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           _SavedPage(
             combinations: _savedCombinations,
+            statistics: statistics,
             isLoading: _savedLoading,
             error: _savedError,
             onRetry: _loadSavedCombinations,
@@ -1089,6 +1103,7 @@ class _DrawCard extends StatelessWidget {
 class _SavedPage extends StatelessWidget {
   const _SavedPage({
     required this.combinations,
+    this.statistics,
     required this.isLoading,
     required this.error,
     required this.onRetry,
@@ -1097,6 +1112,7 @@ class _SavedPage extends StatelessWidget {
   });
 
   final List<GordoCombination> combinations;
+  final GordoStatistics? statistics;
   final bool isLoading;
   final String? error;
   final VoidCallback onRetry;
@@ -1124,50 +1140,156 @@ class _SavedPage extends StatelessWidget {
       );
     }
 
+    final hotNumbers = statistics
+            ?.mostFrequentNumbers(limit: 20)
+            .map((entry) => entry.key)
+            .toSet() ??
+        const <int>{};
+    final coldNumbers = statistics
+            ?.leastFrequentNumbers(limit: 20)
+            .map((entry) => entry.key)
+            .toSet() ??
+        const <int>{};
+    final hotClaves = statistics
+            ?.mostFrequentClaves(limit: 5)
+            .map((entry) => entry.key)
+            .toSet() ??
+        const <int>{};
+    final coldClaves = statistics
+            ?.leastFrequentClaves(limit: 5)
+            .map((entry) => entry.key)
+            .toSet() ??
+        const <int>{};
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
         Text(
-          'Combinaciones guardadas',
+          'Combinaciones guardadas (${combinations.length})',
           style: Theme.of(context).textTheme.headlineSmall
               ?.copyWith(fontWeight: FontWeight.w800),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 6),
+        Text(
+          'Guardadas con sus características estadísticas (calientes, fríos y frecuencias).',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 16),
         for (final combination in combinations)
           Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 4,
-              ),
-              title: Wrap(
-                spacing: 6,
-                runSpacing: 6,
+            margin: const EdgeInsets.only(bottom: 14),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final number in combination.numbers)
-                    _NumberBall(number: number, compact: true),
-                  _NumberBall(
-                    number: combination.clave,
-                    isClave: true,
-                    compact: true,
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _strategyColor(combination.strategy)
+                              .withAlpha(25),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          _strategyLabel(combination.strategy),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: _strategyColor(combination.strategy),
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      if (combination.createdAt != null)
+                        Text(
+                          _formatDate(combination.createdAt!),
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                      IconButton(
+                        tooltip: 'Eliminar combinación',
+                        onPressed: () => onDelete(combination),
+                        icon: const Icon(Icons.delete_outline, size: 20),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 14,
+                    children: [
+                      for (final number in combination.numbers)
+                        _BallWithFrequency(
+                          number: number,
+                          count: combination.savedNumberCounts?[number] ??
+                              statistics?.numberCounts[number],
+                          temperature: _temperatureLabel(
+                            number,
+                            hot: hotNumbers,
+                            cold: coldNumbers,
+                          ),
+                        ),
+                      _BallWithFrequency(
+                        number: combination.clave,
+                        isClave: true,
+                        count: combination.savedClaveCount ??
+                            statistics?.claveCounts[combination.clave],
+                        temperature: _temperatureLabel(
+                          combination.clave,
+                          hot: hotClaves,
+                          cold: coldClaves,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => onUse(combination),
+                      icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                      label: const Text('Cargar en el Generador'),
+                    ),
                   ),
                 ],
-              ),
-              subtitle: const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text('Toca para cargar en Generar'),
-              ),
-              onTap: () => onUse(combination),
-              trailing: IconButton(
-                tooltip: 'Eliminar combinación',
-                onPressed: () => onDelete(combination),
-                icon: const Icon(Icons.delete_outline),
               ),
             ),
           ),
       ],
     );
+  }
+
+  static String _strategyLabel(String? strategy) => switch (strategy) {
+        'Caliente' => '🔥 Estrategia Caliente',
+        'Fría' => '❄️ Estrategia Fría',
+        'Mixta' => '🔀 Estrategia Mixta',
+        'Aleatoria' => '🎲 Combinación Aleatoria',
+        'Manual' => '✏️ Selección Manual',
+        _ => '⭐ Combinación Guardada',
+      };
+
+  static Color _strategyColor(String? strategy) => switch (strategy) {
+        'Caliente' => const Color(0xFFB3261E),
+        'Fría' => const Color(0xFF1565C0),
+        'Mixta' => const Color(0xFF8B2433),
+        _ => const Color(0xFFC79A34),
+      };
+
+  static String _formatDate(DateTime date) =>
+      '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+
+  static _NumberTemperature? _temperatureLabel(
+    int value, {
+    required Set<int> hot,
+    required Set<int> cold,
+  }) {
+    if (hot.contains(value)) return _NumberTemperature.hot;
+    if (cold.contains(value)) return _NumberTemperature.cold;
+    return null;
   }
 }
 
