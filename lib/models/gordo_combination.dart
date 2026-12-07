@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'gordo_statistics.dart';
+
 class GordoCombination {
   GordoCombination({required List<int> numbers, required this.clave})
       : numbers = List.unmodifiable(_validateAndSort(numbers, clave));
@@ -28,6 +30,99 @@ class GordoCombination {
     return GordoCombination(
       numbers: selected.toList(),
       clave: generator.nextInt(10),
+    );
+  }
+
+  factory GordoCombination.hot(GordoStatistics statistics, [Random? random]) {
+    final generator = random ?? Random();
+    final pool = statistics
+        .mostFrequentNumbers(limit: 20)
+        .map((e) => e.key)
+        .toList();
+    if (pool.length < 5) return GordoCombination.random(generator);
+    final selected = <int>{};
+    int attempts = 0;
+    while (selected.length < 5 && attempts < 200) {
+      attempts++;
+      selected.add(pool[generator.nextInt(pool.length)]);
+    }
+    while (selected.length < 5) {
+      selected.add(generator.nextInt(54) + 1);
+    }
+    final clavePool = statistics
+        .mostFrequentClaves(limit: 5)
+        .map((e) => e.key)
+        .toList();
+    final clave = clavePool.isNotEmpty
+        ? clavePool[generator.nextInt(clavePool.length)]
+        : generator.nextInt(10);
+    return GordoCombination(
+      numbers: selected.toList(),
+      clave: clave,
+    );
+  }
+
+  factory GordoCombination.cold(GordoStatistics statistics, [Random? random]) {
+    final generator = random ?? Random();
+    final pool = statistics
+        .leastFrequentNumbers(limit: 20)
+        .map((e) => e.key)
+        .toList();
+    if (pool.length < 5) return GordoCombination.random(generator);
+    final selected = <int>{};
+    int attempts = 0;
+    while (selected.length < 5 && attempts < 200) {
+      attempts++;
+      selected.add(pool[generator.nextInt(pool.length)]);
+    }
+    while (selected.length < 5) {
+      selected.add(generator.nextInt(54) + 1);
+    }
+    final clavePool = statistics
+        .leastFrequentClaves(limit: 5)
+        .map((e) => e.key)
+        .toList();
+    final clave = clavePool.isNotEmpty
+        ? clavePool[generator.nextInt(clavePool.length)]
+        : generator.nextInt(10);
+    return GordoCombination(
+      numbers: selected.toList(),
+      clave: clave,
+    );
+  }
+
+  factory GordoCombination.mixed(GordoStatistics statistics, [Random? random]) {
+    final generator = random ?? Random();
+    final hotPool = statistics
+        .mostFrequentNumbers(limit: 20)
+        .map((e) => e.key)
+        .toList();
+    final coldPool = statistics
+        .leastFrequentNumbers(limit: 20)
+        .map((e) => e.key)
+        .toList();
+    if (hotPool.length < 2 || coldPool.length < 2) {
+      return GordoCombination.random(generator);
+    }
+    final selected = <int>{};
+    final targetHot = 2 + generator.nextInt(2);
+    int attempts = 0;
+    while (selected.length < targetHot && attempts < 100) {
+      attempts++;
+      selected.add(hotPool[generator.nextInt(hotPool.length)]);
+    }
+    attempts = 0;
+    while (selected.length < 5 && attempts < 100) {
+      attempts++;
+      selected.add(coldPool[generator.nextInt(coldPool.length)]);
+    }
+    while (selected.length < 5) {
+      selected.add(generator.nextInt(54) + 1);
+    }
+    final clave = generator.nextInt(10);
+    return GordoCombination(
+      numbers: selected.toList(),
+      clave: clave,
     );
   }
 

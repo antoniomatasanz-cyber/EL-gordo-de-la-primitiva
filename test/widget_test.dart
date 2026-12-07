@@ -52,7 +52,7 @@ void main() {
     await tester.pump();
 
     expect(pinStore.pin, '1234');
-    await tester.tap(find.text('Continuar al generador'));
+    await tester.tap(find.text('Entrar a la Aplicación'));
     await tester.pumpAndSettle();
     expect(find.text('Tu combinación'), findsOneWidget);
     expect(find.text('Historial'), findsOneWidget);

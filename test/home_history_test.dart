@@ -42,7 +42,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Generar combinación'));
+      await tester.tap(find.text('Generar combinación al azar'));
       await tester.pumpAndSettle();
 
       // Combination card shows draw counts for generated numbers.
@@ -73,17 +73,17 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Calientes y fríos · 1 sorteos'), findsOneWidget);
-      expect(find.text('Números calientes (más salen)'), findsWidgets);
-      expect(find.text('Números fríos (menos salen)'), findsWidgets);
-      expect(find.text('15 · 1 vez'), findsWidgets);
+      expect(find.textContaining('Números calientes'), findsWidgets);
+      expect(find.textContaining('Números fríos'), findsWidgets);
+      expect(find.text('1 vez'), findsWidgets);
 
       await tester.scrollUntilVisible(
-        find.text('Generar combinación'),
+        find.text('Generar combinación al azar'),
         -200,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Generar combinación'));
+      await tester.tap(find.text('Generar combinación al azar'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Historial'));

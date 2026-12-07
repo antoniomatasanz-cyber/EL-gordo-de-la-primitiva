@@ -44,16 +44,16 @@ class GordoStatistics {
       ..sort((left, right) => right.date.compareTo(left.date));
   }
 
-  List<MapEntry<int, int>> mostFrequentNumbers({int limit = 5}) =>
+  List<MapEntry<int, int>> mostFrequentNumbers({int limit = 20}) =>
       _rank(numberCounts, descending: true, limit: limit);
 
-  List<MapEntry<int, int>> leastFrequentNumbers({int limit = 5}) =>
+  List<MapEntry<int, int>> leastFrequentNumbers({int limit = 20}) =>
       _rank(numberCounts, descending: false, limit: limit);
 
-  List<MapEntry<int, int>> mostFrequentClaves({int limit = 3}) =>
+  List<MapEntry<int, int>> mostFrequentClaves({int limit = 5}) =>
       _rank(claveCounts, descending: true, limit: limit);
 
-  List<MapEntry<int, int>> leastFrequentClaves({int limit = 3}) =>
+  List<MapEntry<int, int>> leastFrequentClaves({int limit = 5}) =>
       _rank(claveCounts, descending: false, limit: limit);
 
   static List<MapEntry<int, int>> _rank(

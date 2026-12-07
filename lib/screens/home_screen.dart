@@ -329,6 +329,30 @@ class _HomeScreenState extends State<HomeScreen> {
             onGenerate: () {
               setState(() => _currentCombination = GordoCombination.random());
             },
+            onGenerateHot: () {
+              final stats = statistics;
+              setState(() {
+                _currentCombination = stats != null
+                    ? GordoCombination.hot(stats)
+                    : GordoCombination.random();
+              });
+            },
+            onGenerateCold: () {
+              final stats = statistics;
+              setState(() {
+                _currentCombination = stats != null
+                    ? GordoCombination.cold(stats)
+                    : GordoCombination.random();
+              });
+            },
+            onGenerateMixed: () {
+              final stats = statistics;
+              setState(() {
+                _currentCombination = stats != null
+                    ? GordoCombination.mixed(stats)
+                    : GordoCombination.random();
+              });
+            },
             onChoose: _chooseCombination,
             onSave: () => _saveCombination(_currentCombination),
           ),
@@ -393,6 +417,9 @@ class _GeneratorPage extends StatelessWidget {
     required this.showFullHistory,
     required this.onTogglePeriod,
     required this.onGenerate,
+    required this.onGenerateHot,
+    required this.onGenerateCold,
+    required this.onGenerateMixed,
     required this.onChoose,
     required this.onSave,
   });
@@ -402,6 +429,9 @@ class _GeneratorPage extends StatelessWidget {
   final bool showFullHistory;
   final ValueChanged<bool> onTogglePeriod;
   final VoidCallback onGenerate;
+  final VoidCallback onGenerateHot;
+  final VoidCallback onGenerateCold;
+  final VoidCallback onGenerateMixed;
   final VoidCallback onChoose;
   final VoidCallback onSave;
 
@@ -441,7 +471,7 @@ class _GeneratorPage extends StatelessWidget {
                 ? const Padding(
                     padding: EdgeInsets.symmetric(vertical: 16),
                     child: Text(
-                      'No hay ninguna combinación generada todavía.\nPulsa el botón de abajo para empezar.',
+                      'No hay ninguna combinación generada todavía.\nPulsa un botón de abajo para generar o elegir números.',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 15, color: Colors.black54),
                     ),
@@ -492,12 +522,52 @@ class _GeneratorPage extends StatelessWidget {
         ),
         const SizedBox(height: 18),
         SizedBox(
-          height: 52,
+          height: 50,
           child: FilledButton.icon(
             onPressed: onGenerate,
             icon: const Icon(Icons.casino_outlined),
-            label: const Text('Generar combinación'),
+            label: const Text('Generar combinación al azar'),
           ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFB3261E),
+                  side: const BorderSide(color: Color(0xFFB3261E)),
+                ),
+                onPressed: onGenerateHot,
+                icon: const Icon(Icons.local_fire_department, size: 18),
+                label: const Text('Calientes'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF1565C0),
+                  side: const BorderSide(color: Color(0xFF1565C0)),
+                ),
+                onPressed: onGenerateCold,
+                icon: const Icon(Icons.ac_unit, size: 18),
+                label: const Text('Fríos'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF8B2433),
+                  side: const BorderSide(color: Color(0xFF8B2433)),
+                ),
+                onPressed: onGenerateMixed,
+                icon: const Icon(Icons.alt_route, size: 18),
+                label: const Text('Mixtos'),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 10),
         OutlinedButton.icon(
@@ -786,33 +856,35 @@ class _StatisticsCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               showFullHistory
-                  ? 'Más y menos frecuentes desde 2005. No predicen '
-                        'resultados futuros.'
-                  : 'Más y menos frecuentes en el último año. No predicen '
-                        'resultados futuros.',
+                  ? 'Top 20 números más y menos frecuentes desde 2005.'
+                  : 'Top 20 números más y menos frecuentes en el último año.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             _FrequencyGroup(
-              title: 'Números calientes (más salen)',
-              entries: statistics.mostFrequentNumbers(),
+              title: '🔥 Top 20 Números calientes (más salen)',
+              entries: statistics.mostFrequentNumbers(limit: 20),
+              isHot: true,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 18),
             _FrequencyGroup(
-              title: 'Números fríos (menos salen)',
-              entries: statistics.leastFrequentNumbers(),
+              title: '❄️ Top 20 Números fríos (menos salen)',
+              entries: statistics.leastFrequentNumbers(limit: 20),
+              isHot: false,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 18),
             _FrequencyGroup(
-              title: 'Claves calientes (más salen)',
-              entries: statistics.mostFrequentClaves(),
-              prefix: 'Clave ',
+              title: '🔥 Claves calientes (más salen)',
+              entries: statistics.mostFrequentClaves(limit: 5),
+              isClave: true,
+              isHot: true,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 18),
             _FrequencyGroup(
-              title: 'Claves frías (menos salen)',
-              entries: statistics.leastFrequentClaves(),
-              prefix: 'Clave ',
+              title: '❄️ Claves frías (menos salen)',
+              entries: statistics.leastFrequentClaves(limit: 5),
+              isClave: true,
+              isHot: false,
             ),
           ],
         ),
@@ -825,31 +897,53 @@ class _FrequencyGroup extends StatelessWidget {
   const _FrequencyGroup({
     required this.title,
     required this.entries,
-    this.prefix = '',
+    this.isClave = false,
+    this.isHot = true,
   });
 
   final String title;
   final List<MapEntry<int, int>> entries;
-  final String prefix;
+  final bool isClave;
+  final bool isHot;
 
   @override
   Widget build(BuildContext context) {
+    final color = isHot ? const Color(0xFFB3261E) : const Color(0xFF1565C0);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: Theme.of(context).textTheme.labelLarge),
-        const SizedBox(height: 4),
+        Text(
+          title,
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+        ),
+        const SizedBox(height: 10),
         Wrap(
-          spacing: 6,
-          runSpacing: 4,
+          spacing: 12,
+          runSpacing: 14,
           children: [
             for (final entry in entries)
-              Chip(
-                label: Text(
-                  '$prefix${entry.key.toString().padLeft(prefix.isEmpty ? 2 : 1, '0')} '
-                  '· ${entry.value == 1 ? '1 vez' : '${entry.value} veces'}',
-                ),
-                visualDensity: VisualDensity.compact,
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _NumberBall(
+                    number: entry.key,
+                    isClave: isClave,
+                    compact: true,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${entry.value} ${entry.value == 1 ? 'vez' : 'veces'}',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    ),
+                  ),
+                ],
               ),
           ],
         ),
