@@ -44,6 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _historyLoading = false;
   bool _historyLoaded = false;
   bool _showFullHistory = false;
+  HistoryPeriod _historyPeriod = HistoryPeriod.sixMonths;
   String? _savedError;
   String? _historyError;
   String? _historyNotice;
@@ -358,9 +359,9 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           _HistoryPage(
             allDraws: _allDraws,
-            showFullHistory: _showFullHistory,
-            onTogglePeriod: (full) {
-              setState(() => _showFullHistory = full);
+            period: _historyPeriod,
+            onPeriodChanged: (period) {
+              setState(() => _historyPeriod = period);
             },
             isLoading: _historyLoading,
             isLoaded: _historyLoaded,
@@ -690,8 +691,8 @@ class _BallWithFrequency extends StatelessWidget {
 class _HistoryPage extends StatelessWidget {
   const _HistoryPage({
     required this.allDraws,
-    required this.showFullHistory,
-    required this.onTogglePeriod,
+    required this.period,
+    required this.onPeriodChanged,
     required this.isLoading,
     required this.isLoaded,
     required this.error,
@@ -702,8 +703,8 @@ class _HistoryPage extends StatelessWidget {
   });
 
   final List<GordoDraw> allDraws;
-  final bool showFullHistory;
-  final ValueChanged<bool> onTogglePeriod;
+  final HistoryPeriod period;
+  final ValueChanged<HistoryPeriod> onPeriodChanged;
   final bool isLoading;
   final bool isLoaded;
   final String? error;
@@ -750,11 +751,17 @@ class _HistoryPage extends StatelessWidget {
       );
     }
 
-    final draws = showFullHistory
-        ? allDraws
-        : GordoStatistics.lastYear(allDraws);
-    final statsSource = draws.isNotEmpty ? draws : allDraws;
-    final statistics = GordoStatistics.fromDraws(statsSource);
+    final draws = GordoStatistics.filterByPeriod(allDraws, period);
+    final statistics =
+        GordoStatistics.fromDraws(draws.isNotEmpty ? draws : allDraws);
+
+    final titlePeriodText = switch (period) {
+      HistoryPeriod.oneMonth => 'Historial (Último mes)',
+      HistoryPeriod.threeMonths => 'Historial (Últimos 3 meses)',
+      HistoryPeriod.sixMonths => 'Historial (Últimos 6 meses)',
+      HistoryPeriod.oneYear => 'Historial (Último año)',
+      HistoryPeriod.full => 'Histórico completo',
+    };
 
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
@@ -765,43 +772,52 @@ class _HistoryPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                showFullHistory
-                    ? 'Histórico completo'
-                    : 'Historial del último año',
+                titlePeriodText,
                 style: Theme.of(context).textTheme.headlineSmall
                     ?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 4),
               Text(
                 lastUpdated == null
-                    ? '${allDraws.length} sorteos guardados · '
-                          'Fuente: ${sourceName ?? 'Local'}'
-                    : 'Actualizado ${_formatTime(lastUpdated!)} · '
-                          'Fuente: ${sourceName ?? 'Lotoideas'}',
+                    ? '${allDraws.length} sorteos guardados · Fuente: ${sourceName ?? 'Local'}'
+                    : 'Actualizado ${_formatTime(lastUpdated!)} · Fuente: ${sourceName ?? 'Lotoideas'}',
               ),
               if (notice != null) ...[
                 const SizedBox(height: 8),
                 Text(notice!, style: Theme.of(context).textTheme.bodySmall),
               ],
-              const SizedBox(height: 12),
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, label: Text('Último año')),
-                  ButtonSegment(
-                    value: true,
-                    label: Text('Histórico completo'),
-                  ),
-                ],
-                selected: {showFullHistory},
-                onSelectionChanged: (selection) =>
-                    onTogglePeriod(selection.first),
+              const SizedBox(height: 14),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SegmentedButton<HistoryPeriod>(
+                  segments: const [
+                    ButtonSegment(
+                      value: HistoryPeriod.oneMonth,
+                      label: Text('1 mes'),
+                    ),
+                    ButtonSegment(
+                      value: HistoryPeriod.threeMonths,
+                      label: Text('3 meses'),
+                    ),
+                    ButtonSegment(
+                      value: HistoryPeriod.sixMonths,
+                      label: Text('6 meses'),
+                    ),
+                    ButtonSegment(
+                      value: HistoryPeriod.oneYear,
+                      label: Text('1 año'),
+                    ),
+                    ButtonSegment(
+                      value: HistoryPeriod.full,
+                      label: Text('Todo'),
+                    ),
+                  ],
+                  selected: {period},
+                  onSelectionChanged: (selection) =>
+                      onPeriodChanged(selection.first),
+                ),
               ),
-              const SizedBox(height: 16),
-              _StatisticsCard(
-                statistics: statistics,
-                showFullHistory: showFullHistory,
-              ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 18),
               Text(
                 'Sorteos (${draws.length})',
                 style: Theme.of(context).textTheme.titleLarge
@@ -812,14 +828,16 @@ class _HistoryPage extends StatelessWidget {
                 const Padding(
                   padding: EdgeInsets.only(bottom: 12),
                   child: Text(
-                    'No hay sorteos en los últimos 12 meses. Cambia a '
-                    '«Histórico completo» para ver todos los sorteos.',
+                    'No hay sorteos en este periodo. Cambia de filtro para consultar otros sorteos.',
                   ),
                 ),
             ],
           );
         }
-        return _DrawCard(draw: draws[index - 1]);
+        return _DrawCard(
+          draw: draws[index - 1],
+          statistics: statistics,
+        );
       },
     );
   }
@@ -953,12 +971,37 @@ class _FrequencyGroup extends StatelessWidget {
 }
 
 class _DrawCard extends StatelessWidget {
-  const _DrawCard({required this.draw});
+  const _DrawCard({
+    required this.draw,
+    this.statistics,
+  });
 
   final GordoDraw draw;
+  final GordoStatistics? statistics;
 
   @override
   Widget build(BuildContext context) {
+    final hotNumbers = statistics
+            ?.mostFrequentNumbers(limit: 20)
+            .map((entry) => entry.key)
+            .toSet() ??
+        const <int>{};
+    final coldNumbers = statistics
+            ?.leastFrequentNumbers(limit: 20)
+            .map((entry) => entry.key)
+            .toSet() ??
+        const <int>{};
+    final hotClaves = statistics
+            ?.mostFrequentClaves(limit: 5)
+            .map((entry) => entry.key)
+            .toSet() ??
+        const <int>{};
+    final coldClaves = statistics
+            ?.leastFrequentClaves(limit: 5)
+            .map((entry) => entry.key)
+            .toSet() ??
+        const <int>{};
+
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -975,32 +1018,71 @@ class _DrawCard extends StatelessWidget {
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
-                Text(
-                  'Sorteo ${draw.id}',
-                  style: Theme.of(context).textTheme.labelSmall,
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF8B2433).withAlpha(20),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    'Sorteo ${draw.id}',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF8B2433),
+                        ),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 14),
             Wrap(
-              spacing: 7,
-              runSpacing: 8,
+              spacing: 12,
+              runSpacing: 14,
               children: [
                 for (final number in draw.combination.numbers)
-                  _NumberBall(number: number, compact: true),
-                _NumberBall(
+                  _BallWithFrequency(
+                    number: number,
+                    count: statistics?.numberCounts[number],
+                    temperature: _temperatureLabel(
+                      number,
+                      hot: hotNumbers,
+                      cold: coldNumbers,
+                    ),
+                  ),
+                _BallWithFrequency(
                   number: draw.combination.clave,
                   isClave: true,
-                  compact: true,
+                  count: statistics?.claveCounts[draw.combination.clave],
+                  temperature: _temperatureLabel(
+                    draw.combination.clave,
+                    hot: hotClaves,
+                    cold: coldClaves,
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            const Text('La última bola corresponde a la clave.'),
+            const SizedBox(height: 10),
+            Text(
+              'La última bola dorada es la clave.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontStyle: FontStyle.italic,
+                  ),
+            ),
           ],
         ),
       ),
     );
+  }
+
+  static _NumberTemperature? _temperatureLabel(
+    int value, {
+    required Set<int> hot,
+    required Set<int> cold,
+  }) {
+    if (hot.contains(value)) return _NumberTemperature.hot;
+    if (cold.contains(value)) return _NumberTemperature.cold;
+    return null;
   }
 }
 

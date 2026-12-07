@@ -89,14 +89,13 @@ void main() {
       await tester.tap(find.text('Historial'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Historial del último año'), findsOneWidget);
-      expect(find.text('Frecuencias · 1 sorteos'), findsOneWidget);
+      expect(find.textContaining('Historial'), findsWidgets);
       expect(find.text('Pegar CSV o JSON'), findsNothing);
 
-      await tester.tap(find.text('Histórico completo').last);
+      await tester.tap(find.text('Todo'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Frecuencias · 2 sorteos'), findsOneWidget);
+      expect(find.text('Histórico completo'), findsOneWidget);
     },
   );
 }

@@ -1,5 +1,13 @@
 import 'gordo_draw.dart';
 
+enum HistoryPeriod {
+  oneMonth,
+  threeMonths,
+  sixMonths,
+  oneYear,
+  full,
+}
+
 class GordoStatistics {
   GordoStatistics._({
     required this.drawCount,
@@ -31,9 +39,22 @@ class GordoStatistics {
     );
   }
 
-  static List<GordoDraw> lastYear(List<GordoDraw> draws, {DateTime? today}) {
+  static List<GordoDraw> filterByPeriod(
+    List<GordoDraw> draws,
+    HistoryPeriod period, {
+    DateTime? today,
+  }) {
+    if (period == HistoryPeriod.full) {
+      return [...draws]..sort((left, right) => right.date.compareTo(left.date));
+    }
     final end = today ?? DateTime.now();
-    final start = DateTime(end.year - 1, end.month, end.day);
+    final start = switch (period) {
+      HistoryPeriod.oneMonth => DateTime(end.year, end.month - 1, end.day),
+      HistoryPeriod.threeMonths => DateTime(end.year, end.month - 3, end.day),
+      HistoryPeriod.sixMonths => DateTime(end.year, end.month - 6, end.day),
+      HistoryPeriod.oneYear => DateTime(end.year - 1, end.month, end.day),
+      HistoryPeriod.full => DateTime(1970),
+    };
     final endExclusive = DateTime(end.year, end.month, end.day + 1);
     return draws
         .where(
@@ -43,6 +64,9 @@ class GordoStatistics {
         .toList()
       ..sort((left, right) => right.date.compareTo(left.date));
   }
+
+  static List<GordoDraw> lastYear(List<GordoDraw> draws, {DateTime? today}) =>
+      filterByPeriod(draws, HistoryPeriod.oneYear, today: today);
 
   List<MapEntry<int, int>> mostFrequentNumbers({int limit = 20}) =>
       _rank(numberCounts, descending: true, limit: limit);
