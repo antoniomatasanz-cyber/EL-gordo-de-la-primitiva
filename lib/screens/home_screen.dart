@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/gordo_combination.dart';
 import '../models/gordo_draw.dart';
@@ -148,6 +149,26 @@ class _HomeScreenState extends State<HomeScreen> {
               'guardados en este dispositivo.';
         }
       });
+    }
+  }
+
+  Future<void> _openSelaeHomepage() async {
+    final uri = Uri.parse('https://www.loteriasyapuestas.es/es');
+    try {
+      final opened = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo abrir la web de SELAE.')),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo abrir la web de SELAE.')),
+      );
     }
   }
 
@@ -383,6 +404,7 @@ class _HomeScreenState extends State<HomeScreen> {
             sourceName: _historySource,
             lastUpdated: _lastUpdated,
             onImport: _importHistory,
+            onOpenSelae: _openSelaeHomepage,
           ),
           _SavedPage(
             combinations: _savedCombinations,
@@ -651,12 +673,14 @@ class _BallWithFrequency extends StatelessWidget {
     this.isClave = false,
     this.count,
     this.temperature,
+    this.temperatureAsBadge = false,
   });
 
   final int number;
   final bool isClave;
   final int? count;
   final _NumberTemperature? temperature;
+  final bool temperatureAsBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -684,15 +708,51 @@ class _BallWithFrequency extends StatelessWidget {
               color: tempColor,
             ),
           ),
-          if (tempText != null)
-            Text(
-              tempText,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: tempColor,
+          if (tempText != null) ...[
+            const SizedBox(height: 4),
+            if (temperatureAsBadge)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 7,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: tempColor.withAlpha(22),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: tempColor.withAlpha(70)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      temperature == _NumberTemperature.hot
+                          ? Icons.local_fire_department_rounded
+                          : Icons.ac_unit_rounded,
+                      size: 11,
+                      color: tempColor,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      tempText,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: tempColor,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Text(
+                tempText,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: tempColor,
+                ),
               ),
-            ),
+          ],
         ],
       ],
     );
@@ -714,6 +774,7 @@ class _HistoryPage extends StatelessWidget {
     required this.sourceName,
     required this.lastUpdated,
     required this.onImport,
+    required this.onOpenSelae,
   });
 
   final List<GordoDraw> allDraws;
@@ -726,6 +787,7 @@ class _HistoryPage extends StatelessWidget {
   final String? sourceName;
   final DateTime? lastUpdated;
   final VoidCallback onImport;
+  final VoidCallback onOpenSelae;
 
   @override
   Widget build(BuildContext context) {
@@ -800,6 +862,12 @@ class _HistoryPage extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(notice!, style: Theme.of(context).textTheme.bodySmall),
               ],
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: onOpenSelae,
+                icon: const Icon(Icons.open_in_new, size: 18),
+                label: const Text('Página oficial de SELAE'),
+              ),
               const SizedBox(height: 14),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -1063,6 +1131,7 @@ class _DrawCard extends StatelessWidget {
                       hot: hotNumbers,
                       cold: coldNumbers,
                     ),
+                    temperatureAsBadge: true,
                   ),
                 _BallWithFrequency(
                   number: draw.combination.clave,
@@ -1073,6 +1142,7 @@ class _DrawCard extends StatelessWidget {
                     hot: hotClaves,
                     cold: coldClaves,
                   ),
+                  temperatureAsBadge: true,
                 ),
               ],
             ),
