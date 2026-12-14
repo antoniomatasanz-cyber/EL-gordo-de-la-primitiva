@@ -65,8 +65,19 @@ class SelaeService {
   Future<DrawHistoryResult> fetchHistory({DateTime? today}) async {
     final errors = <String>[];
 
+    // Ask the official source first so an old but successful CSV response
+    // cannot silently make the on-device history look up to date.
+    try {
+      final draws = await _fetchFromSelae(today: today);
+      _validateFreshness(draws, sourceName: 'SELAE', today: today);
+      return DrawHistoryResult(draws: draws, sourceName: 'SELAE');
+    } catch (error) {
+      errors.add('SELAE: $error');
+    }
+
     try {
       final draws = await _fetchFromLotoideas();
+      _validateFreshness(draws, sourceName: 'Lotoideas', today: today);
       return DrawHistoryResult(draws: draws, sourceName: 'Lotoideas');
     } catch (error) {
       errors.add('Lotoideas: $error');
@@ -74,6 +85,11 @@ class SelaeService {
 
     try {
       final draws = await _fetchFromElGordoComEs(today: today);
+      _validateFreshness(
+        draws,
+        sourceName: 'ElGordoDeLaPrimitiva.com.es',
+        today: today,
+      );
       return DrawHistoryResult(
         draws: draws,
         sourceName: 'ElGordoDeLaPrimitiva.com.es',
@@ -82,16 +98,41 @@ class SelaeService {
       errors.add('ElGordoDeLaPrimitiva.com.es: $error');
     }
 
-    try {
-      final draws = await _fetchFromSelae(today: today);
-      return DrawHistoryResult(draws: draws, sourceName: 'SELAE');
-    } catch (error) {
-      errors.add('SELAE: $error');
-    }
-
     throw SelaeException(
       'No se pudo actualizar el historial en línea (${errors.join('; ')}).',
     );
+  }
+
+  void _validateFreshness(
+    List<GordoDraw> draws, {
+    required String sourceName,
+    DateTime? today,
+  }) {
+    if (draws.isEmpty) {
+      throw SelaeException('$sourceName no devolvió sorteos.');
+    }
+
+    final newestDate = draws
+        .map((draw) => DateTime(draw.date.year, draw.date.month, draw.date.day))
+        .reduce((left, right) => left.isAfter(right) ? left : right);
+    final referenceDate = today ?? DateTime.now();
+    final todayDate = DateTime(
+      referenceDate.year,
+      referenceDate.month,
+      referenceDate.day,
+    );
+
+    if (newestDate.isAfter(todayDate)) {
+      throw SelaeException('$sourceName devolvió fechas futuras.');
+    }
+    if (todayDate.difference(newestDate) > const Duration(days: 14)) {
+      throw SelaeException(
+        '$sourceName está desactualizado (último sorteo: '
+        '${newestDate.day.toString().padLeft(2, '0')}/'
+        '${newestDate.month.toString().padLeft(2, '0')}/'
+        '${newestDate.year}).',
+      );
+    }
   }
 
   Future<List<GordoDraw>> fetchRecentDraws({DateTime? today}) async {
