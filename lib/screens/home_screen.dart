@@ -1516,9 +1516,21 @@ class _ManualCombinationPickerState extends State<_ManualCombinationPicker> {
                   'Elige tus números y clave',
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.pop(context),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_selected.isNotEmpty)
+                      TextButton.icon(
+                        style: TextButton.styleFrom(foregroundColor: const Color(0xFFB3261E)),
+                        onPressed: () => setState(() => _selected.clear()),
+                        icon: const Icon(Icons.refresh_outlined, size: 16),
+                        label: const Text('Limpiar'),
+                      ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
                 ),
               ],
             ),
