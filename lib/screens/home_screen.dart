@@ -157,10 +157,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openSelaeHomepage() async {
     final uri = Uri.parse('https://www.loteriasyapuestas.es/es');
     try {
-      final opened = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!opened && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('No se pudo abrir la web de SELAE.')),
@@ -329,15 +326,18 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _currentCombination = switch (_selectedGenStrategy) {
         _GenStrategy.random => GordoCombination.random(),
-        _GenStrategy.hot => stats != null
-            ? GordoCombination.hot(stats)
-            : GordoCombination.random(),
-        _GenStrategy.cold => stats != null
-            ? GordoCombination.cold(stats)
-            : GordoCombination.random(),
-        _GenStrategy.mixed => stats != null
-            ? GordoCombination.mixed(stats)
-            : GordoCombination.random(),
+        _GenStrategy.hot =>
+          stats != null
+              ? GordoCombination.hot(stats)
+              : GordoCombination.random(),
+        _GenStrategy.cold =>
+          stats != null
+              ? GordoCombination.cold(stats)
+              : GordoCombination.random(),
+        _GenStrategy.mixed =>
+          stats != null
+              ? GordoCombination.mixed(stats)
+              : GordoCombination.random(),
       };
     });
   }
@@ -366,11 +366,17 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 16,
-        title: const Row(
+        title: Row(
           children: [
-            GordoLogo(size: 38, showTitle: false),
-            SizedBox(width: 10),
-            Text('GordoSimple Pro'),
+            const GordoLogo(size: 38, showTitle: false),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                'GordoSimple Pro',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
         actions: [
@@ -610,7 +616,10 @@ class _GeneratorPage extends StatelessWidget {
                           Expanded(
                             child: FilledButton.icon(
                               onPressed: onSave,
-                              icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                              icon: const Icon(
+                                Icons.bookmark_add_outlined,
+                                size: 18,
+                              ),
                               label: const Text('Guardar'),
                             ),
                           ),
@@ -619,10 +628,15 @@ class _GeneratorPage extends StatelessWidget {
                             child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: const Color(0xFFB3261E),
-                                side: const BorderSide(color: Color(0xFFB3261E)),
+                                side: const BorderSide(
+                                  color: Color(0xFFB3261E),
+                                ),
                               ),
                               onPressed: onClear,
-                              icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                              icon: const Icon(
+                                Icons.delete_sweep_outlined,
+                                size: 18,
+                              ),
                               label: const Text('Vaciar generador'),
                             ),
                           ),
@@ -670,22 +684,18 @@ class _GeneratorPage extends StatelessWidget {
           height: 50,
           child: FilledButton.icon(
             onPressed: onGenerate,
-            icon: Icon(
-              switch (selectedStrategy) {
-                _GenStrategy.random => Icons.casino_outlined,
-                _GenStrategy.hot => Icons.local_fire_department,
-                _GenStrategy.cold => Icons.ac_unit,
-                _GenStrategy.mixed => Icons.alt_route,
-              },
-            ),
-            label: Text(
-              switch (selectedStrategy) {
-                _GenStrategy.random => 'Generar combinación al azar',
-                _GenStrategy.hot => 'Generar combinación caliente',
-                _GenStrategy.cold => 'Generar combinación fría',
-                _GenStrategy.mixed => 'Generar combinación mixta',
-              },
-            ),
+            icon: Icon(switch (selectedStrategy) {
+              _GenStrategy.random => Icons.casino_outlined,
+              _GenStrategy.hot => Icons.local_fire_department,
+              _GenStrategy.cold => Icons.ac_unit,
+              _GenStrategy.mixed => Icons.alt_route,
+            }),
+            label: Text(switch (selectedStrategy) {
+              _GenStrategy.random => 'Generar combinación al azar',
+              _GenStrategy.hot => 'Generar combinación caliente',
+              _GenStrategy.cold => 'Generar combinación fría',
+              _GenStrategy.mixed => 'Generar combinación mixta',
+            }),
           ),
         ),
         const SizedBox(height: 10),
@@ -762,9 +772,8 @@ class _GeneratorPage extends StatelessWidget {
           const SizedBox(height: 22),
           Text(
             'Números calientes y fríos',
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
           SegmentedButton<bool>(
@@ -843,19 +852,14 @@ class _BallWithFrequency extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             _formatCount(count!),
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: tempColor,
-            ),
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(fontWeight: FontWeight.w600, color: tempColor),
           ),
           if (tempText != null) ...[
             const SizedBox(height: 4),
             if (temperatureAsBadge)
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 7,
-                  vertical: 3,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
                   color: tempColor.withAlpha(22),
                   borderRadius: BorderRadius.circular(20),
@@ -968,8 +972,9 @@ class _HistoryPage extends StatelessWidget {
     }
 
     final draws = GordoStatistics.filterByPeriod(allDraws, period);
-    final statistics =
-        GordoStatistics.fromDraws(draws.isNotEmpty ? draws : allDraws);
+    final statistics = GordoStatistics.fromDraws(
+      draws.isNotEmpty ? draws : allDraws,
+    );
 
     final titlePeriodText = switch (period) {
       HistoryPeriod.oneMonth => 'Historial (Último mes)',
@@ -1056,10 +1061,7 @@ class _HistoryPage extends StatelessWidget {
             ],
           );
         }
-        return _DrawCard(
-          draw: draws[index - 1],
-          statistics: statistics,
-        );
+        return _DrawCard(draw: draws[index - 1], statistics: statistics);
       },
     );
   }
@@ -1155,10 +1157,8 @@ class _FrequencyGroup extends StatelessWidget {
       children: [
         Text(
           title,
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: color,
-              ),
+          style: Theme.of(context).textTheme.labelLarge
+              ?.copyWith(fontWeight: FontWeight.w700, color: color),
         ),
         const SizedBox(height: 10),
         Wrap(
@@ -1193,32 +1193,33 @@ class _FrequencyGroup extends StatelessWidget {
 }
 
 class _DrawCard extends StatelessWidget {
-  const _DrawCard({
-    required this.draw,
-    this.statistics,
-  });
+  const _DrawCard({required this.draw, this.statistics});
 
   final GordoDraw draw;
   final GordoStatistics? statistics;
 
   @override
   Widget build(BuildContext context) {
-    final hotNumbers = statistics
+    final hotNumbers =
+        statistics
             ?.mostFrequentNumbers(limit: 20)
             .map((entry) => entry.key)
             .toSet() ??
         const <int>{};
-    final coldNumbers = statistics
+    final coldNumbers =
+        statistics
             ?.leastFrequentNumbers(limit: 20)
             .map((entry) => entry.key)
             .toSet() ??
         const <int>{};
-    final hotClaves = statistics
+    final hotClaves =
+        statistics
             ?.mostFrequentClaves(limit: 5)
             .map((entry) => entry.key)
             .toSet() ??
         const <int>{};
-    final coldClaves = statistics
+    final coldClaves =
+        statistics
             ?.leastFrequentClaves(limit: 5)
             .map((entry) => entry.key)
             .toSet() ??
@@ -1241,8 +1242,10 @@ class _DrawCard extends StatelessWidget {
                   ),
                 ),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFF8B2433).withAlpha(20),
                     borderRadius: BorderRadius.circular(12),
@@ -1250,9 +1253,9 @@ class _DrawCard extends StatelessWidget {
                   child: Text(
                     'Sorteo ${draw.id}',
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF8B2433),
-                        ),
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF8B2433),
+                    ),
                   ),
                 ),
               ],
@@ -1289,9 +1292,8 @@ class _DrawCard extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               'La última bola dorada es la clave.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontStyle: FontStyle.italic,
-                  ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(fontStyle: FontStyle.italic),
             ),
           ],
         ),
@@ -1350,22 +1352,26 @@ class _SavedPage extends StatelessWidget {
       );
     }
 
-    final hotNumbers = statistics
+    final hotNumbers =
+        statistics
             ?.mostFrequentNumbers(limit: 20)
             .map((entry) => entry.key)
             .toSet() ??
         const <int>{};
-    final coldNumbers = statistics
+    final coldNumbers =
+        statistics
             ?.leastFrequentNumbers(limit: 20)
             .map((entry) => entry.key)
             .toSet() ??
         const <int>{};
-    final hotClaves = statistics
+    final hotClaves =
+        statistics
             ?.mostFrequentClaves(limit: 5)
             .map((entry) => entry.key)
             .toSet() ??
         const <int>{};
-    final coldClaves = statistics
+    final coldClaves =
+        statistics
             ?.leastFrequentClaves(limit: 5)
             .map((entry) => entry.key)
             .toSet() ??
@@ -1435,7 +1441,8 @@ class _SavedPage extends StatelessWidget {
                       for (final number in combination.numbers)
                         _BallWithFrequency(
                           number: number,
-                          count: combination.savedNumberCounts?[number] ??
+                          count:
+                              combination.savedNumberCounts?[number] ??
                               statistics?.numberCounts[number],
                           temperature: _temperatureLabel(
                             number,
@@ -1446,7 +1453,8 @@ class _SavedPage extends StatelessWidget {
                       _BallWithFrequency(
                         number: combination.clave,
                         isClave: true,
-                        count: combination.savedClaveCount ??
+                        count:
+                            combination.savedClaveCount ??
                             statistics?.claveCounts[combination.clave],
                         temperature: _temperatureLabel(
                           combination.clave,
@@ -1474,20 +1482,20 @@ class _SavedPage extends StatelessWidget {
   }
 
   static String _strategyLabel(String? strategy) => switch (strategy) {
-        'Caliente' => '🔥 Estrategia Caliente',
-        'Fría' => '❄️ Estrategia Fría',
-        'Mixta' => '🔀 Estrategia Mixta',
-        'Aleatoria' => '🎲 Combinación Aleatoria',
-        'Manual' => '✏️ Selección Manual',
-        _ => '⭐ Combinación Guardada',
-      };
+    'Caliente' => '🔥 Estrategia Caliente',
+    'Fría' => '❄️ Estrategia Fría',
+    'Mixta' => '🔀 Estrategia Mixta',
+    'Aleatoria' => '🎲 Combinación Aleatoria',
+    'Manual' => '✏️ Selección Manual',
+    _ => '⭐ Combinación Guardada',
+  };
 
   static Color _strategyColor(String? strategy) => switch (strategy) {
-        'Caliente' => const Color(0xFFB3261E),
-        'Fría' => const Color(0xFF1565C0),
-        'Mixta' => const Color(0xFF8B2433),
-        _ => const Color(0xFFC79A34),
-      };
+    'Caliente' => const Color(0xFFB3261E),
+    'Fría' => const Color(0xFF1565C0),
+    'Mixta' => const Color(0xFF8B2433),
+    _ => const Color(0xFFC79A34),
+  };
 
   static String _formatDate(DateTime date) =>
       '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
@@ -1534,34 +1542,54 @@ class _ManualCombinationPickerState extends State<_ManualCombinationPicker> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Elige tus números y clave',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Elige tus números y clave',
+                        style: Theme.of(context).textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Seleccionados: ${_selected.length}/5. Conoce estadísticas y frecuencias mientras los eliges.',
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: Colors.black54),
+                      ),
+                    ],
+                  ),
                 ),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (_selected.isNotEmpty)
                       TextButton.icon(
-                        style: TextButton.styleFrom(foregroundColor: const Color(0xFFB3261E)),
+                        style: TextButton.styleFrom(
+                          foregroundColor: const Color(0xFFB3261E),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
                         onPressed: () => setState(() => _selected.clear()),
                         icon: const Icon(Icons.refresh_outlined, size: 16),
                         label: const Text('Limpiar'),
                       ),
+                    const SizedBox(width: 4),
                     IconButton(
                       icon: const Icon(Icons.close),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
                       onPressed: () => Navigator.pop(context),
                     ),
                   ],
                 ),
               ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Seleccionados: ${_selected.length}/5. Conoce estadísticas y frecuencias mientras los eliges.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.black54),
             ),
             const SizedBox(height: 10),
             Expanded(
@@ -1582,8 +1610,8 @@ class _ManualCombinationPickerState extends State<_ManualCombinationPicker> {
                   final color = isHot
                       ? const Color(0xFFB3261E)
                       : isCold
-                          ? const Color(0xFF1565C0)
-                          : Theme.of(context).colorScheme.outline;
+                      ? const Color(0xFF1565C0)
+                      : Theme.of(context).colorScheme.outline;
 
                   return InkWell(
                     onTap: () {
@@ -1610,34 +1638,48 @@ class _ManualCombinationPickerState extends State<_ManualCombinationPicker> {
                         ),
                       ),
                       padding: const EdgeInsets.all(4),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            '$number',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: selected
-                                  ? Theme.of(context).colorScheme.onPrimaryContainer
-                                  : Colors.black87,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          if (count != null)
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
                             Text(
-                              '$count vcs',
+                              '$number',
                               style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w600,
-                                color: color,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: selected
+                                    ? Theme.of(context)
+                                          .colorScheme
+                                          .onPrimaryContainer
+                                    : Colors.black87,
                               ),
                             ),
-                          if (isHot)
-                            const Icon(Icons.local_fire_department, size: 9, color: Color(0xFFB3261E))
-                          else if (isCold)
-                            const Icon(Icons.ac_unit, size: 9, color: Color(0xFF1565C0)),
-                        ],
+                            const SizedBox(height: 2),
+                            if (count != null)
+                              Text(
+                                '$count vcs',
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w600,
+                                  color: color,
+                                ),
+                              ),
+                            if (isHot)
+                              const Icon(
+                                Icons.local_fire_department,
+                                size: 9,
+                                color: Color(0xFFB3261E),
+                              )
+                            else if (isCold)
+                              const Icon(
+                                Icons.ac_unit,
+                                size: 9,
+                                color: Color(0xFF1565C0),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   );
@@ -1647,7 +1689,8 @@ class _ManualCombinationPickerState extends State<_ManualCombinationPicker> {
             const SizedBox(height: 8),
             Text(
               'Elige la Clave (0-9)',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
             SizedBox(
@@ -1659,7 +1702,9 @@ class _ManualCombinationPickerState extends State<_ManualCombinationPicker> {
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: ChoiceChip(
-                        label: Text('$key (${widget.statistics?.claveCounts[key] ?? 0})'),
+                        label: Text(
+                          '$key (${widget.statistics?.claveCounts[key] ?? 0})',
+                        ),
                         selected: _clave == key,
                         onSelected: (_) => setState(() => _clave = key),
                       ),
