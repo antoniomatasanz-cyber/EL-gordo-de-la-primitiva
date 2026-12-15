@@ -163,12 +163,12 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
-      find.text('Vaciar generador'),
+      find.text('Vaciar generador').first,
       100,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Vaciar generador'));
+    await tester.tap(find.text('Vaciar generador').first);
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(

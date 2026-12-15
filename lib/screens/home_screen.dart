@@ -734,6 +734,30 @@ class _GeneratorPage extends StatelessWidget {
           icon: const Icon(Icons.tune),
           label: const Text('Elegir mis números'),
         ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: combination != null ? onSave : null,
+                icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                label: const Text('Guardar'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFB3261E),
+                  side: const BorderSide(color: Color(0xFFB3261E)),
+                ),
+                onPressed: combination != null ? onClear : null,
+                icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                label: const Text('Vaciar generador'),
+              ),
+            ),
+          ],
+        ),
         if (statistics != null) ...[
           const SizedBox(height: 22),
           Text(
