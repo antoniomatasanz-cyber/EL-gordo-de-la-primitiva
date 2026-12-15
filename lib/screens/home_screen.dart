@@ -604,6 +604,30 @@ class _GeneratorPage extends StatelessWidget {
                           ),
                         ],
                       ),
+                      const SizedBox(height: 24),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: onSave,
+                              icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                              label: const Text('Guardar'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFFB3261E),
+                                side: const BorderSide(color: Color(0xFFB3261E)),
+                              ),
+                              onPressed: onClear,
+                              icon: const Icon(Icons.refresh_outlined, size: 18),
+                              label: const Text('Limpiar'),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
           ),
@@ -709,30 +733,6 @@ class _GeneratorPage extends StatelessWidget {
           onPressed: onChoose,
           icon: const Icon(Icons.tune),
           label: const Text('Elegir mis números'),
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: combination != null ? onSave : null,
-                icon: const Icon(Icons.bookmark_add_outlined),
-                label: const Text('Guardar'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFFB3261E),
-                  side: const BorderSide(color: Color(0xFFB3261E)),
-                ),
-                onPressed: combination != null ? onClear : null,
-                icon: const Icon(Icons.refresh_outlined),
-                label: const Text('Limpiar'),
-              ),
-            ),
-          ],
         ),
         if (statistics != null) ...[
           const SizedBox(height: 22),
