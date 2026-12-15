@@ -11,6 +11,8 @@ import '../services/draws_store.dart';
 import '../services/selae_service.dart';
 import '../widgets/gordo_logo.dart';
 
+enum _GenStrategy { random, hot, cold, mixed }
+
 class HomeScreen extends StatefulWidget {
   HomeScreen({
     super.key,
@@ -293,16 +295,51 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  _GenStrategy _selectedGenStrategy = _GenStrategy.random;
+
   Future<void> _chooseCombination() async {
+    final periodDraws = _showFullHistory
+        ? _allDraws
+        : GordoStatistics.lastYear(_allDraws);
+    final statsDraws = periodDraws.isNotEmpty ? periodDraws : _allDraws;
+    final statistics = statsDraws.isEmpty
+        ? null
+        : GordoStatistics.fromDraws(statsDraws);
+
     final selected = await showModalBottomSheet<GordoCombination>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (context) => const _ManualCombinationPicker(),
+      builder: (context) => _ManualCombinationPicker(statistics: statistics),
     );
     if (selected != null && mounted) {
       setState(() => _currentCombination = selected);
     }
+  }
+
+  void _generateSelectedStrategy() {
+    final periodDraws = _showFullHistory
+        ? _allDraws
+        : GordoStatistics.lastYear(_allDraws);
+    final statsDraws = periodDraws.isNotEmpty ? periodDraws : _allDraws;
+    final stats = statsDraws.isEmpty
+        ? null
+        : GordoStatistics.fromDraws(statsDraws);
+
+    setState(() {
+      _currentCombination = switch (_selectedGenStrategy) {
+        _GenStrategy.random => GordoCombination.random(),
+        _GenStrategy.hot => stats != null
+            ? GordoCombination.hot(stats)
+            : GordoCombination.random(),
+        _GenStrategy.cold => stats != null
+            ? GordoCombination.cold(stats)
+            : GordoCombination.random(),
+        _GenStrategy.mixed => stats != null
+            ? GordoCombination.mixed(stats)
+            : GordoCombination.random(),
+      };
+    });
   }
 
   void _showMessage(String message) {
@@ -358,15 +395,18 @@ class _HomeScreenState extends State<HomeScreen> {
             combination: _currentCombination,
             statistics: statistics,
             showFullHistory: _showFullHistory,
+            selectedStrategy: _selectedGenStrategy,
+            onStrategyChanged: (strategy) {
+              setState(() => _selectedGenStrategy = strategy);
+            },
             onTogglePeriod: (full) {
               setState(() => _showFullHistory = full);
             },
-            onGenerate: () {
-              setState(() => _currentCombination = GordoCombination.random());
-            },
+            onGenerate: _generateSelectedStrategy,
             onGenerateHot: () {
               final stats = statistics;
               setState(() {
+                _selectedGenStrategy = _GenStrategy.hot;
                 _currentCombination = stats != null
                     ? GordoCombination.hot(stats)
                     : GordoCombination.random();
@@ -375,6 +415,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onGenerateCold: () {
               final stats = statistics;
               setState(() {
+                _selectedGenStrategy = _GenStrategy.cold;
                 _currentCombination = stats != null
                     ? GordoCombination.cold(stats)
                     : GordoCombination.random();
@@ -383,6 +424,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onGenerateMixed: () {
               final stats = statistics;
               setState(() {
+                _selectedGenStrategy = _GenStrategy.mixed;
                 _currentCombination = stats != null
                     ? GordoCombination.mixed(stats)
                     : GordoCombination.random();
@@ -390,6 +432,9 @@ class _HomeScreenState extends State<HomeScreen> {
             },
             onChoose: _chooseCombination,
             onSave: () => _saveCombination(_currentCombination),
+            onClear: () {
+              setState(() => _currentCombination = null);
+            },
           ),
           _HistoryPage(
             allDraws: _allDraws,
@@ -452,6 +497,8 @@ class _GeneratorPage extends StatelessWidget {
     required this.combination,
     required this.statistics,
     required this.showFullHistory,
+    required this.selectedStrategy,
+    required this.onStrategyChanged,
     required this.onTogglePeriod,
     required this.onGenerate,
     required this.onGenerateHot,
@@ -459,11 +506,14 @@ class _GeneratorPage extends StatelessWidget {
     required this.onGenerateMixed,
     required this.onChoose,
     required this.onSave,
+    required this.onClear,
   });
 
   final GordoCombination? combination;
   final GordoStatistics? statistics;
   final bool showFullHistory;
+  final _GenStrategy selectedStrategy;
+  final ValueChanged<_GenStrategy> onStrategyChanged;
   final ValueChanged<bool> onTogglePeriod;
   final VoidCallback onGenerate;
   final VoidCallback onGenerateHot;
@@ -471,6 +521,7 @@ class _GeneratorPage extends StatelessWidget {
   final VoidCallback onGenerateMixed;
   final VoidCallback onChoose;
   final VoidCallback onSave;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
@@ -558,12 +609,59 @@ class _GeneratorPage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 18),
+        Text(
+          'Selector de estrategia',
+          style: Theme.of(context).textTheme.titleSmall
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        SegmentedButton<_GenStrategy>(
+          segments: const [
+            ButtonSegment(
+              value: _GenStrategy.random,
+              label: Text('Aleatoria'),
+              icon: Icon(Icons.casino_outlined, size: 16),
+            ),
+            ButtonSegment(
+              value: _GenStrategy.hot,
+              label: Text('Calientes'),
+              icon: Icon(Icons.local_fire_department, size: 16),
+            ),
+            ButtonSegment(
+              value: _GenStrategy.cold,
+              label: Text('Frías'),
+              icon: Icon(Icons.ac_unit, size: 16),
+            ),
+            ButtonSegment(
+              value: _GenStrategy.mixed,
+              label: Text('Mixta'),
+              icon: Icon(Icons.alt_route, size: 16),
+            ),
+          ],
+          selected: {selectedStrategy},
+          onSelectionChanged: (selection) => onStrategyChanged(selection.first),
+        ),
+        const SizedBox(height: 14),
         SizedBox(
           height: 50,
           child: FilledButton.icon(
             onPressed: onGenerate,
-            icon: const Icon(Icons.casino_outlined),
-            label: const Text('Generar combinación al azar'),
+            icon: Icon(
+              switch (selectedStrategy) {
+                _GenStrategy.random => Icons.casino_outlined,
+                _GenStrategy.hot => Icons.local_fire_department,
+                _GenStrategy.cold => Icons.ac_unit,
+                _GenStrategy.mixed => Icons.alt_route,
+              },
+            ),
+            label: Text(
+              switch (selectedStrategy) {
+                _GenStrategy.random => 'Generar combinación al azar',
+                _GenStrategy.hot => 'Generar combinación caliente',
+                _GenStrategy.cold => 'Generar combinación fría',
+                _GenStrategy.mixed => 'Generar combinación mixta',
+              },
+            ),
           ),
         ),
         const SizedBox(height: 10),
@@ -613,10 +711,28 @@ class _GeneratorPage extends StatelessWidget {
           label: const Text('Elegir mis números'),
         ),
         const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: combination != null ? onSave : null,
-          icon: const Icon(Icons.bookmark_add_outlined),
-          label: const Text('Guardar combinación'),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: combination != null ? onSave : null,
+                icon: const Icon(Icons.bookmark_add_outlined),
+                label: const Text('Guardar'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFB3261E),
+                  side: const BorderSide(color: Color(0xFFB3261E)),
+                ),
+                onPressed: combination != null ? onClear : null,
+                icon: const Icon(Icons.refresh_outlined),
+                label: const Text('Limpiar'),
+              ),
+            ),
+          ],
         ),
         if (statistics != null) ...[
           const SizedBox(height: 22),
@@ -1364,7 +1480,9 @@ class _SavedPage extends StatelessWidget {
 }
 
 class _ManualCombinationPicker extends StatefulWidget {
-  const _ManualCombinationPicker();
+  const _ManualCombinationPicker({this.statistics});
+
+  final GordoStatistics? statistics;
 
   @override
   State<_ManualCombinationPicker> createState() =>
@@ -1377,67 +1495,142 @@ class _ManualCombinationPickerState extends State<_ManualCombinationPicker> {
 
   @override
   Widget build(BuildContext context) {
+    final hotNumbers =
+        widget.statistics?.mostFrequentNumbers().map((e) => e.key).toSet() ??
+        const <int>{};
+    final coldNumbers =
+        widget.statistics?.leastFrequentNumbers().map((e) => e.key).toSet() ??
+        const <int>{};
+
     return SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.84,
+      height: MediaQuery.sizeOf(context).height * 0.88,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Elige 5 números',
-              style: Theme.of(context).textTheme.titleLarge,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Elige tus números y clave',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
             ),
             const SizedBox(height: 4),
-            Text('${_selected.length} de 5 seleccionados'),
+            Text(
+              'Seleccionados: ${_selected.length}/5. Conoce estadísticas y frecuencias mientras los eliges.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.black54),
+            ),
             const SizedBox(height: 10),
             Expanded(
               child: GridView.builder(
                 itemCount: 54,
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 6,
-                  mainAxisSpacing: 5,
-                  crossAxisSpacing: 5,
+                  mainAxisSpacing: 6,
+                  crossAxisSpacing: 6,
+                  childAspectRatio: 0.82,
                 ),
                 itemBuilder: (context, index) {
                   final number = index + 1;
                   final selected = _selected.contains(number);
-                  return ChoiceChip(
-                    label: Text('$number'),
-                    selected: selected,
-                    onSelected: (value) {
+                  final count = widget.statistics?.numberCounts[number];
+                  final isHot = hotNumbers.contains(number);
+                  final isCold = coldNumbers.contains(number);
+                  final color = isHot
+                      ? const Color(0xFFB3261E)
+                      : isCold
+                          ? const Color(0xFF1565C0)
+                          : Theme.of(context).colorScheme.outline;
+
+                  return InkWell(
+                    onTap: () {
                       setState(() {
-                        if (value && _selected.length < 5) {
-                          _selected.add(number);
-                        } else {
+                        if (selected) {
                           _selected.remove(number);
+                        } else if (_selected.length < 5) {
+                          _selected.add(number);
                         }
                       });
                     },
-                    labelPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? Theme.of(context).colorScheme.primaryContainer
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: selected
+                              ? Theme.of(context).colorScheme.primary
+                              : color.withAlpha(80),
+                          width: selected ? 2 : 1,
+                        ),
+                      ),
+                      padding: const EdgeInsets.all(4),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            '$number',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: selected
+                                  ? Theme.of(context).colorScheme.onPrimaryContainer
+                                  : Colors.black87,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          if (count != null)
+                            Text(
+                              '$count vcs',
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w600,
+                                color: color,
+                              ),
+                            ),
+                          if (isHot)
+                            const Icon(Icons.local_fire_department, size: 9, color: Color(0xFFB3261E))
+                          else if (isCold)
+                            const Icon(Icons.ac_unit, size: 9, color: Color(0xFF1565C0)),
+                        ],
+                      ),
+                    ),
                   );
                 },
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              'Elige la clave',
-              style: Theme.of(context).textTheme.titleSmall,
+              'Elige la Clave (0-9)',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                for (var key = 0; key <= 9; key++)
-                  ChoiceChip(
-                    label: Text('$key'),
-                    selected: _clave == key,
-                    onSelected: (_) => setState(() => _clave = key),
-                  ),
-              ],
+            SizedBox(
+              height: 44,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (var key = 0; key <= 9; key++) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        label: Text('$key (${widget.statistics?.claveCounts[key] ?? 0})'),
+                        selected: _clave == key,
+                        onSelected: (_) => setState(() => _clave = key),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
             const SizedBox(height: 10),
             SizedBox(
@@ -1450,6 +1643,10 @@ class _ManualCombinationPickerState extends State<_ManualCombinationPicker> {
                           GordoCombination(
                             numbers: _selected.toList(),
                             clave: _clave,
+                            strategy: 'Manual con estadísticas',
+                          ).withStats(
+                            strategy: 'Manual con estadísticas',
+                            statistics: widget.statistics,
                           ),
                         );
                       }

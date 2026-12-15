@@ -98,4 +98,86 @@ void main() {
       expect(find.text('Histórico completo'), findsOneWidget);
     },
   );
+
+  testWidgets('strategy selector and manual picker show statistics while choosing', (tester) async {
+    final service = SelaeService(
+      client: MockClient((_) async => http.Response('offline', 503)),
+    );
+    addTearDown(service.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          service: service,
+          bundledHistoryLoader: () async =>
+              'FECHA,COMB. GANADORA,,,,,CLAVE / R\n'
+              '10/02/2026,1,2,3,4,5,1\n'
+              '09/02/2026,1,2,3,4,6,2\n',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Aleatoria'), findsWidgets);
+    expect(find.text('Calientes'), findsWidgets);
+    expect(find.text('Frías'), findsWidgets);
+    expect(find.text('Mixta'), findsWidgets);
+
+    await tester.tap(find.text('Mixta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Generar combinación mixta'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Elegir mis números'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Elegir mis números'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('vcs'), findsWidgets);
+    expect(find.text('Elige tus números y clave'), findsOneWidget);
+  });
+
+  testWidgets('clear button resets the current combination', (tester) async {
+    final service = SelaeService(
+      client: MockClient((_) async => http.Response('offline', 503)),
+    );
+    addTearDown(service.close);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          service: service,
+          bundledHistoryLoader: () async =>
+              'FECHA,COMB. GANADORA,,,,,CLAVE / R\n'
+              '10/02/2026,1,2,3,4,5,1\n',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Generar combinación al azar'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Limpiar'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Limpiar'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.textContaining('No hay ninguna combinación'),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('No hay ninguna combinación generada todavía'), findsOneWidget);
+  });
 }
