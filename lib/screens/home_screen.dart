@@ -41,6 +41,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedTab = 0;
   GordoCombination? _currentCombination;
+  Set<int> _pickerSelection = {};
+  int _pickerClave = 0;
   List<GordoCombination> _savedCombinations = [];
   List<GordoDraw> _allDraws = [];
   bool _savedLoading = true;
@@ -307,10 +309,22 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (context) => _ManualCombinationPicker(statistics: statistics),
+      builder: (context) => _ManualCombinationPicker(
+        statistics: statistics,
+        initialSelection: _pickerSelection,
+        initialClave: _pickerClave,
+        onDraftChanged: (selection, clave) {
+          _pickerSelection = selection;
+          _pickerClave = clave;
+        },
+      ),
     );
     if (selected != null && mounted) {
-      setState(() => _currentCombination = selected);
+      setState(() {
+        _currentCombination = selected;
+        _pickerSelection = {};
+        _pickerClave = 0;
+      });
     }
   }
 
@@ -743,30 +757,6 @@ class _GeneratorPage extends StatelessWidget {
           onPressed: onChoose,
           icon: const Icon(Icons.tune),
           label: const Text('Elegir mis números'),
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: combination != null ? onSave : null,
-                icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-                label: const Text('Guardar'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFFB3261E),
-                  side: const BorderSide(color: Color(0xFFB3261E)),
-                ),
-                onPressed: combination != null ? onClear : null,
-                icon: const Icon(Icons.delete_sweep_outlined, size: 18),
-                label: const Text('Vaciar generador'),
-              ),
-            ),
-          ],
         ),
         if (statistics != null) ...[
           const SizedBox(height: 22),
@@ -1512,9 +1502,17 @@ class _SavedPage extends StatelessWidget {
 }
 
 class _ManualCombinationPicker extends StatefulWidget {
-  const _ManualCombinationPicker({this.statistics});
+  const _ManualCombinationPicker({
+    this.statistics,
+    required this.initialSelection,
+    required this.initialClave,
+    required this.onDraftChanged,
+  });
 
   final GordoStatistics? statistics;
+  final Set<int> initialSelection;
+  final int initialClave;
+  final void Function(Set<int> selection, int clave) onDraftChanged;
 
   @override
   State<_ManualCombinationPicker> createState() =>
@@ -1522,8 +1520,22 @@ class _ManualCombinationPicker extends StatefulWidget {
 }
 
 class _ManualCombinationPickerState extends State<_ManualCombinationPicker> {
-  final Set<int> _selected = {};
-  int _clave = 0;
+  late final Set<int> _selected;
+  late int _clave;
+
+  @override
+  void initState() {
+    super.initState();
+    _selected = Set<int>.of(widget.initialSelection);
+    _clave = widget.initialClave;
+  }
+
+  void _updateDraft(VoidCallback mutate) {
+    setState(() {
+      mutate();
+      widget.onDraftChanged(Set<int>.of(_selected), _clave);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1576,7 +1588,7 @@ class _ManualCombinationPickerState extends State<_ManualCombinationPicker> {
                           minimumSize: Size.zero,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
-                        onPressed: () => setState(() => _selected.clear()),
+                        onPressed: () => _updateDraft(() => _selected.clear()),
                         icon: const Icon(Icons.refresh_outlined, size: 16),
                         label: const Text('Limpiar'),
                       ),
@@ -1615,7 +1627,7 @@ class _ManualCombinationPickerState extends State<_ManualCombinationPicker> {
 
                   return InkWell(
                     onTap: () {
-                      setState(() {
+                      _updateDraft(() {
                         if (selected) {
                           _selected.remove(number);
                         } else if (_selected.length < 5) {
@@ -1706,7 +1718,7 @@ class _ManualCombinationPickerState extends State<_ManualCombinationPicker> {
                           '$key (${widget.statistics?.claveCounts[key] ?? 0})',
                         ),
                         selected: _clave == key,
-                        onSelected: (_) => setState(() => _clave = key),
+                        onSelected: (_) => _updateDraft(() => _clave = key),
                       ),
                     ),
                   ],

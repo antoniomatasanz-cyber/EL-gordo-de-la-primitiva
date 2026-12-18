@@ -72,4 +72,45 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'manual picker keeps the draft when closed and clears it after confirming',
+    (tester) async {
+      await pumpPickerAtPhoneSize(tester);
+
+      for (final number in [7, 8, 9]) {
+        await tester.tap(find.text('$number').last, warnIfMissed: false);
+        await tester.pumpAndSettle();
+      }
+      expect(find.textContaining('Seleccionados: 3/5'), findsOneWidget);
+
+      // Close without confirming.
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+
+      // Reopen: the draft must still be there.
+      await tester.tap(find.text('Elegir mis números'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Seleccionados: 3/5'), findsOneWidget);
+
+      // Add two more numbers and confirm.
+      for (final number in [10, 11]) {
+        await tester.tap(find.text('$number').last, warnIfMissed: false);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Usar esta combinación'));
+      await tester.pumpAndSettle();
+
+      // Reopen: the draft must be cleared after confirming.
+      await tester.scrollUntilVisible(
+        find.text('Elegir mis números'),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Elegir mis números'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Seleccionados: 0/5'), findsOneWidget);
+    },
+  );
 }
