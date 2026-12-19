@@ -1547,7 +1547,7 @@ class _ManualCombinationPickerState extends State<_ManualCombinationPicker> {
         const <int>{};
 
     return SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.88,
+      height: MediaQuery.sizeOf(context).height * 0.8,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
         child: Column(
@@ -1603,7 +1603,7 @@ class _ManualCombinationPickerState extends State<_ManualCombinationPicker> {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Expanded(
               child: GridView.builder(
                 itemCount: 54,
@@ -1611,118 +1611,59 @@ class _ManualCombinationPickerState extends State<_ManualCombinationPicker> {
                   crossAxisCount: 6,
                   mainAxisSpacing: 6,
                   crossAxisSpacing: 6,
-                  childAspectRatio: 0.82,
+                  childAspectRatio: 1.0,
                 ),
                 itemBuilder: (context, index) {
                   final number = index + 1;
                   final selected = _selected.contains(number);
                   final count = widget.statistics?.numberCounts[number];
-                  final isHot = hotNumbers.contains(number);
-                  final isCold = coldNumbers.contains(number);
-                  final color = isHot
+                  final accentColor = hotNumbers.contains(number)
                       ? const Color(0xFFB3261E)
-                      : isCold
+                      : coldNumbers.contains(number)
                       ? const Color(0xFF1565C0)
                       : Theme.of(context).colorScheme.outline;
 
-                  return InkWell(
-                    onTap: () {
-                      _updateDraft(() {
-                        if (selected) {
-                          _selected.remove(number);
-                        } else if (_selected.length < 5) {
-                          _selected.add(number);
-                        }
-                      });
-                    },
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? Theme.of(context).colorScheme.primaryContainer
-                            : Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: selected
-                              ? Theme.of(context).colorScheme.primary
-                              : color.withAlpha(80),
-                          width: selected ? 2 : 1,
-                        ),
-                      ),
-                      padding: const EdgeInsets.all(4),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              '$number',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: selected
-                                    ? Theme.of(context)
-                                          .colorScheme
-                                          .onPrimaryContainer
-                                    : Colors.black87,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            if (count != null)
-                              Text(
-                                '$count vcs',
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w600,
-                                  color: color,
-                                ),
-                              ),
-                            if (isHot)
-                              const Icon(
-                                Icons.local_fire_department,
-                                size: 9,
-                                color: Color(0xFFB3261E),
-                              )
-                            else if (isCold)
-                              const Icon(
-                                Icons.ac_unit,
-                                size: 9,
-                                color: Color(0xFF1565C0),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  return _PickerCell(
+                    key: ValueKey('picker_numero_$number'),
+                    label: '$number',
+                    countLabel: count != null ? '$count vcs' : null,
+                    selected: selected,
+                    accentColor: accentColor,
+                    onTap: () => _updateDraft(() {
+                      if (selected) {
+                        _selected.remove(number);
+                      } else if (_selected.length < 5) {
+                        _selected.add(number);
+                      }
+                    }),
                   );
                 },
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Text(
               'Elige la Clave (0-9)',
               style: Theme.of(context).textTheme.titleSmall
                   ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
-            SizedBox(
-              height: 44,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  for (var key = 0; key <= 9; key++) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
-                        label: Text(
-                          '$key (${widget.statistics?.claveCounts[key] ?? 0})',
-                        ),
-                        selected: _clave == key,
-                        onSelected: (_) => _updateDraft(() => _clave = key),
-                      ),
-                    ),
-                  ],
-                ],
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: 10,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 5,
+                mainAxisSpacing: 6,
+                crossAxisSpacing: 6,
+                childAspectRatio: 1.0,
+              ),
+              itemBuilder: (context, key) => _PickerCell(
+                key: ValueKey('picker_clave_$key'),
+                label: '$key',
+                countLabel: '${widget.statistics?.claveCounts[key] ?? 0}',
+                selected: _clave == key,
+                accentColor: const Color(0xFF8B2433),
+                onTap: () => _updateDraft(() => _clave = key),
               ),
             ),
             const SizedBox(height: 10),
@@ -1748,6 +1689,76 @@ class _ManualCombinationPickerState extends State<_ManualCombinationPicker> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PickerCell extends StatelessWidget {
+  const _PickerCell({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.accentColor,
+    required this.onTap,
+    this.countLabel,
+  });
+
+  final String label;
+  final String? countLabel;
+  final bool selected;
+  final Color accentColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = selected
+        ? Theme.of(context).colorScheme.onPrimaryContainer
+        : Colors.black87;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        decoration: BoxDecoration(
+          color: selected
+              ? Theme.of(context).colorScheme.primaryContainer
+              : Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected
+                ? Theme.of(context).colorScheme.primary
+                : accentColor.withAlpha(90),
+            width: selected ? 2 : 1,
+          ),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: foreground,
+                ),
+              ),
+              if (countLabel != null) ...[
+                const SizedBox(height: 1),
+                Text(
+                  countLabel!,
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? foreground : accentColor,
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

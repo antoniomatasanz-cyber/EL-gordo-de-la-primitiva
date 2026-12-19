@@ -50,7 +50,7 @@ void main() {
       await pumpPickerAtPhoneSize(tester);
 
       for (final number in [1, 2, 3, 4, 5, 6]) {
-        await tester.tap(find.text('$number').last, warnIfMissed: false);
+        await tester.tap(find.byKey(ValueKey('picker_numero_$number')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'al pulsar $number');
       }
@@ -63,10 +63,7 @@ void main() {
       await pumpPickerAtPhoneSize(tester);
 
       for (final key in [0, 1, 2]) {
-        await tester.tap(
-          find.textContaining('$key (').first,
-          warnIfMissed: false,
-        );
+        await tester.tap(find.byKey(ValueKey('picker_clave_$key')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'al pulsar clave $key');
       }
@@ -79,7 +76,7 @@ void main() {
       await pumpPickerAtPhoneSize(tester);
 
       for (final number in [7, 8, 9]) {
-        await tester.tap(find.text('$number').last, warnIfMissed: false);
+        await tester.tap(find.byKey(ValueKey('picker_numero_$number')));
         await tester.pumpAndSettle();
       }
       expect(find.textContaining('Seleccionados: 3/5'), findsOneWidget);
@@ -95,7 +92,7 @@ void main() {
 
       // Add two more numbers and confirm.
       for (final number in [10, 11]) {
-        await tester.tap(find.text('$number').last, warnIfMissed: false);
+        await tester.tap(find.byKey(ValueKey('picker_numero_$number')));
         await tester.pumpAndSettle();
       }
       await tester.tap(find.text('Usar esta combinación'));
