@@ -1015,10 +1015,6 @@ class _HistoryPage extends StatelessWidget {
                       value: HistoryPeriod.oneYear,
                       label: Text('1 año'),
                     ),
-                    ButtonSegment(
-                      value: HistoryPeriod.full,
-                      label: Text('Todo'),
-                    ),
                   ],
                   selected: {period},
                   onSelectionChanged: (selection) =>

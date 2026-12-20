@@ -92,54 +92,59 @@ void main() {
       expect(find.textContaining('Historial'), findsWidgets);
       expect(find.text('Pegar CSV o JSON'), findsNothing);
 
-      await tester.tap(find.text('Todo'));
+      expect(find.text('Todo'), findsNothing);
+
+      await tester.tap(find.text('1 año'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Histórico completo'), findsOneWidget);
+      expect(find.text('Historial (Último año)'), findsOneWidget);
     },
   );
 
-  testWidgets('strategy selector and manual picker show statistics while choosing', (tester) async {
-    final service = SelaeService(
-      client: MockClient((_) async => http.Response('offline', 503)),
-    );
-    addTearDown(service.close);
+  testWidgets(
+    'strategy selector and manual picker show statistics while choosing',
+    (tester) async {
+      final service = SelaeService(
+        client: MockClient((_) async => http.Response('offline', 503)),
+      );
+      addTearDown(service.close);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: HomeScreen(
-          service: service,
-          bundledHistoryLoader: () async =>
-              'FECHA,COMB. GANADORA,,,,,CLAVE / R\n'
-              '10/02/2026,1,2,3,4,5,1\n'
-              '09/02/2026,1,2,3,4,6,2\n',
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HomeScreen(
+            service: service,
+            bundledHistoryLoader: () async =>
+                'FECHA,COMB. GANADORA,,,,,CLAVE / R\n'
+                '10/02/2026,1,2,3,4,5,1\n'
+                '09/02/2026,1,2,3,4,6,2\n',
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Aleatoria'), findsWidgets);
-    expect(find.text('Calientes'), findsWidgets);
-    expect(find.text('Frías'), findsWidgets);
-    expect(find.text('Mixta'), findsWidgets);
+      expect(find.text('Aleatoria'), findsWidgets);
+      expect(find.text('Calientes'), findsWidgets);
+      expect(find.text('Frías'), findsWidgets);
+      expect(find.text('Mixta'), findsWidgets);
 
-    await tester.tap(find.text('Mixta'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Generar combinación mixta'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Mixta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Generar combinación mixta'));
+      await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
-      find.text('Elegir mis números'),
-      100,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Elegir mis números'));
-    await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Elegir mis números'),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Elegir mis números'));
+      await tester.pumpAndSettle();
 
-    expect(find.textContaining('vcs'), findsWidgets);
-    expect(find.text('Elige tus números y clave'), findsOneWidget);
-  });
+      expect(find.textContaining('vcs'), findsWidgets);
+      expect(find.text('Elige tus números y clave'), findsOneWidget);
+    },
+  );
 
   testWidgets('clear button resets the current combination', (tester) async {
     final service = SelaeService(
@@ -178,6 +183,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('No hay ninguna combinación generada todavía'), findsOneWidget);
+    expect(
+      find.textContaining('No hay ninguna combinación generada todavía'),
+      findsOneWidget,
+    );
   });
 }
