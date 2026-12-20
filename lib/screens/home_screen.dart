@@ -822,14 +822,14 @@ class _BallWithFrequency extends StatelessWidget {
     this.isClave = false,
     this.count,
     this.temperature,
-    this.temperatureAsBadge = false,
+    this.compact = false,
   });
 
   final int number;
   final bool isClave;
   final int? count;
   final _NumberTemperature? temperature;
-  final bool temperatureAsBadge;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -847,55 +847,27 @@ class _BallWithFrequency extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _NumberBall(number: number, isClave: isClave),
+        _NumberBall(number: number, isClave: isClave, compact: compact),
         if (count != null) ...[
-          const SizedBox(height: 6),
+          SizedBox(height: compact ? 2 : 6),
           Text(
-            _formatCount(count!),
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(fontWeight: FontWeight.w600, color: tempColor),
+            compact ? '${count!} vcs' : _formatCount(count!),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              fontSize: compact ? 9 : null,
+              fontWeight: FontWeight.w600,
+              color: tempColor,
+            ),
           ),
-          if (tempText != null) ...[
+          if (tempText != null && !compact) ...[
             const SizedBox(height: 4),
-            if (temperatureAsBadge)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                decoration: BoxDecoration(
-                  color: tempColor.withAlpha(22),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: tempColor.withAlpha(70)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      temperature == _NumberTemperature.hot
-                          ? Icons.local_fire_department_rounded
-                          : Icons.ac_unit_rounded,
-                      size: 11,
-                      color: tempColor,
-                    ),
-                    const SizedBox(width: 3),
-                    Text(
-                      tempText,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: tempColor,
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            else
-              Text(
-                tempText,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: tempColor,
-                ),
+            Text(
+              tempText,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: tempColor,
               ),
+            ),
           ],
         ],
       ],
@@ -1235,9 +1207,9 @@ class _DrawCard extends StatelessWidget {
         const <int>{};
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 8),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1246,14 +1218,14 @@ class _DrawCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     draw.formattedDate,
-                    style: Theme.of(context).textTheme.titleMedium
+                    style: Theme.of(context).textTheme.titleSmall
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
+                    horizontal: 8,
+                    vertical: 2,
                   ),
                   decoration: BoxDecoration(
                     color: const Color(0xFF8B2433).withAlpha(20),
@@ -1269,10 +1241,10 @@ class _DrawCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 8),
             Wrap(
-              spacing: 12,
-              runSpacing: 14,
+              spacing: 8,
+              runSpacing: 8,
               children: [
                 for (final number in draw.combination.numbers)
                   _BallWithFrequency(
@@ -1283,7 +1255,7 @@ class _DrawCard extends StatelessWidget {
                       hot: hotNumbers,
                       cold: coldNumbers,
                     ),
-                    temperatureAsBadge: true,
+                    compact: true,
                   ),
                 _BallWithFrequency(
                   number: draw.combination.clave,
@@ -1294,15 +1266,9 @@ class _DrawCard extends StatelessWidget {
                     hot: hotClaves,
                     cold: coldClaves,
                   ),
-                  temperatureAsBadge: true,
+                  compact: true,
                 ),
               ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'La última bola dorada es la clave.',
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(fontStyle: FontStyle.italic),
             ),
           ],
         ),
