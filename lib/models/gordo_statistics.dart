@@ -1,12 +1,6 @@
 import 'gordo_draw.dart';
 
-enum HistoryPeriod {
-  oneMonth,
-  threeMonths,
-  sixMonths,
-  oneYear,
-  full,
-}
+enum HistoryPeriod { oneMonth, threeMonths, sixMonths, oneYear, full }
 
 class GordoStatistics {
   GordoStatistics._({

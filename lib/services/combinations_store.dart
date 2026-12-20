@@ -1,15 +1,17 @@
 import 'dart:convert';
 
-import 'package:shared_preferences/shared_preferences.dart';
-
 import '../models/gordo_combination.dart';
+import 'secure_prefs.dart';
 
 class CombinationsStore {
+  CombinationsStore({SecurePrefs? securePrefs})
+    : _prefs = securePrefs ?? SecurePrefs();
+
   static const _storageKey = 'gordo_simple_saved_combinations';
+  final SecurePrefs _prefs;
 
   Future<List<GordoCombination>> load() async {
-    final preferences = await SharedPreferences.getInstance();
-    final raw = preferences.getString(_storageKey);
+    final raw = await _prefs.read(_storageKey);
     if (raw == null) return [];
 
     final decoded = jsonDecode(raw);
@@ -29,24 +31,22 @@ class CombinationsStore {
     if (saved.contains(combination)) return saved;
 
     final updated = [combination, ...saved];
-    final preferences = await SharedPreferences.getInstance();
-    final didSave = await preferences.setString(
+    final didSave = await _prefs.write(
       _storageKey,
       jsonEncode(updated.map((item) => item.toJson()).toList()),
     );
     if (!didSave) {
-      throw StateError('No se pudo guardar la combinación en este dispositivo.');
+      throw StateError(
+        'No se pudo guardar la combinación en este dispositivo.',
+      );
     }
     return updated;
   }
 
-  Future<List<GordoCombination>> delete(
-    GordoCombination combination,
-  ) async {
+  Future<List<GordoCombination>> delete(GordoCombination combination) async {
     final saved = await load();
     final updated = saved.where((item) => item != combination).toList();
-    final preferences = await SharedPreferences.getInstance();
-    final didSave = await preferences.setString(
+    final didSave = await _prefs.write(
       _storageKey,
       jsonEncode(updated.map((item) => item.toJson()).toList()),
     );

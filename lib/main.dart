@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'screens/pin_gate.dart';
+import 'screens/biometric_gate.dart';
 
 void main() {
   runApp(const GordoSimpleApp());
@@ -24,7 +24,7 @@ class GordoSimpleApp extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFFF9F6F0),
         useMaterial3: true,
       ),
-      home: const PinGate(),
+      home: BiometricGate(),
     );
   }
 }

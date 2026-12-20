@@ -23,7 +23,9 @@ class GordoCombination {
     if (numbers.length != 5 ||
         numbers.toSet().length != 5 ||
         numbers.any((number) => number < 1 || number > 54)) {
-      throw ArgumentError('La combinación debe tener cinco números únicos del 1 al 54.');
+      throw ArgumentError(
+        'La combinación debe tener cinco números únicos del 1 al 54.',
+      );
     }
     if (clave < 0 || clave > 9) {
       throw ArgumentError.value(clave, 'clave', 'Debe estar entre 0 y 9.');
@@ -173,8 +175,9 @@ class GordoCombination {
     }
     final strategy = json['strategy'] as String?;
     final rawCreatedAt = json['createdAt'] as String?;
-    final createdAt =
-        rawCreatedAt != null ? DateTime.tryParse(rawCreatedAt) : null;
+    final createdAt = rawCreatedAt != null
+        ? DateTime.tryParse(rawCreatedAt)
+        : null;
     final rawCounts = json['savedNumberCounts'] as Map<String, dynamic>?;
     final savedNumberCounts = rawCounts?.map(
       (k, v) => MapEntry(int.parse(k), v as int),
@@ -192,15 +195,16 @@ class GordoCombination {
   }
 
   Map<String, Object> toJson() => {
-        'numbers': numbers,
-        'clave': clave,
-        if (strategy != null) 'strategy': strategy!,
-        if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
-        if (savedNumberCounts != null)
-          'savedNumberCounts': savedNumberCounts!
-              .map((k, v) => MapEntry(k.toString(), v)),
-        if (savedClaveCount != null) 'savedClaveCount': savedClaveCount!,
-      };
+    'numbers': numbers,
+    'clave': clave,
+    if (strategy != null) 'strategy': strategy!,
+    if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
+    if (savedNumberCounts != null)
+      'savedNumberCounts': savedNumberCounts!.map(
+        (k, v) => MapEntry(k.toString(), v),
+      ),
+    if (savedClaveCount != null) 'savedClaveCount': savedClaveCount!,
+  };
 
   String get key => '${numbers.join(',')}:$clave';
 

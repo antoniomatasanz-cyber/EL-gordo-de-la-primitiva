@@ -1,15 +1,17 @@
 import 'dart:convert';
 
-import 'package:shared_preferences/shared_preferences.dart';
-
 import '../models/gordo_draw.dart';
+import 'secure_prefs.dart';
 
 class DrawsStore {
+  DrawsStore({SecurePrefs? securePrefs})
+    : _prefs = securePrefs ?? SecurePrefs();
+
   static const _storageKey = 'gordo_simple_draw_history';
+  final SecurePrefs _prefs;
 
   Future<List<GordoDraw>> load() async {
-    final preferences = await SharedPreferences.getInstance();
-    final raw = preferences.getString(_storageKey);
+    final raw = await _prefs.read(_storageKey);
     if (raw == null) return [];
 
     final decoded = jsonDecode(raw);
@@ -34,8 +36,7 @@ class DrawsStore {
     final merged = drawsByKey.values.toList()
       ..sort((left, right) => right.date.compareTo(left.date));
 
-    final preferences = await SharedPreferences.getInstance();
-    final didSave = await preferences.setString(
+    final didSave = await _prefs.write(
       _storageKey,
       jsonEncode(merged.map((draw) => draw.toJson()).toList()),
     );

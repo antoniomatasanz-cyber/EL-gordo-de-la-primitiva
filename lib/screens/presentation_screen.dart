@@ -3,10 +3,7 @@ import 'package:material_ui/material_ui.dart';
 class PresentationScreen extends StatelessWidget {
   final Widget nextScreen;
 
-  const PresentationScreen({
-    super.key,
-    required this.nextScreen,
-  });
+  const PresentationScreen({super.key, required this.nextScreen});
 
   @override
   Widget build(BuildContext context) {
@@ -58,11 +55,7 @@ class PresentationScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    child: const Icon(
-                      Icons.casino,
-                      size: 44,
-                      color: burgundy,
-                    ),
+                    child: const Icon(Icons.casino, size: 44, color: burgundy),
                   ),
                   const SizedBox(height: 16),
                   const Text(
@@ -109,24 +102,21 @@ class PresentationScreen extends StatelessWidget {
                       icon: Icons.local_fire_department_rounded,
                       iconColor: const Color(0xFFD32F2F),
                       title: 'Estrategia Calientes, Fríos y Mixtos',
-                      description:
-                          'Genera combinaciones según la frecuencia de aparición de los números (Top 20) o al azar cuando tú lo decidas.',
+                      description: 'Genera combinaciones según la frecuencia de aparición de los números (Top 20) o al azar cuando tú lo decidas.',
                     ),
                     const SizedBox(height: 14),
                     _FeatureCard(
                       icon: Icons.analytics_rounded,
                       iconColor: const Color(0xFF1976D2),
                       title: 'Top 20 Frecuencias e Historial',
-                      description:
-                          'Consulta el resumen del último año o el historial completo con estética de bolas claras y frecuencias ordenadas.',
+                      description: 'Consulta el resumen del último año o el historial completo con estética de bolas claras y frecuencias ordenadas.',
                     ),
                     const SizedBox(height: 14),
                     _FeatureCard(
                       icon: Icons.shield_rounded,
                       iconColor: const Color(0xFF388E3C),
                       title: 'Acceso Privado y Seguro',
-                      description:
-                          'Tus combinaciones y datos permanecen guardados únicamente en este dispositivo, protegidos por PIN.',
+                      description: 'Tus combinaciones y datos permanecen guardados únicamente en este dispositivo, protegidos con tu huella y cifrados en el Keystore.',
                     ),
                   ],
                 ),

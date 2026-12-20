@@ -16,21 +16,16 @@ class SelaeException implements Exception {
 }
 
 class DrawHistoryResult {
-  const DrawHistoryResult({
-    required this.draws,
-    required this.sourceName,
-  });
+  const DrawHistoryResult({required this.draws, required this.sourceName});
 
   final List<GordoDraw> draws;
   final String sourceName;
 }
 
 class SelaeService {
-  SelaeService({
-    http.Client? client,
-    DrawImportParser? parser,
-  }) : _client = client ?? http.Client(),
-       _parser = parser ?? const DrawImportParser();
+  SelaeService({http.Client? client, DrawImportParser? parser})
+    : _client = client ?? http.Client(),
+      _parser = parser ?? const DrawImportParser();
 
   static final Uri lotoideasCsvUri = Uri.parse(
     'https://docs.google.com/spreadsheets/d/e/'
@@ -152,9 +147,7 @@ class SelaeService {
         .timeout(const Duration(seconds: 20));
 
     if (response.statusCode != 200) {
-      throw SelaeException(
-        'HTTP ${response.statusCode}',
-      );
+      throw SelaeException('HTTP ${response.statusCode}');
     }
 
     final csvText = utf8.decode(response.bodyBytes, allowMalformed: true);
@@ -226,9 +219,7 @@ class SelaeService {
         continue;
       }
 
-      final numbers = [
-        for (var i = 3; i <= 7; i++) int.parse(match.group(i)!),
-      ];
+      final numbers = [for (var i = 3; i <= 7; i++) int.parse(match.group(i)!)];
       final clave = int.parse(match.group(8)!);
       final combination = GordoCombination(numbers: numbers, clave: clave);
       final dateKey =
@@ -263,8 +254,7 @@ class SelaeService {
           headers: const {
             'Accept': 'application/json, text/plain, */*',
             'Accept-Language': 'es-ES,es;q=0.9',
-            'User-Agent':
-                'Mozilla/5.0 (Android 14; Mobile) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36',
+            'User-Agent': 'Mozilla/5.0 (Android 14; Mobile) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36',
             'Referer':
                 'https://www.loteriasyapuestas.es/es/el-gordo-de-la-primitiva',
           },

@@ -22,9 +22,9 @@ class GordoLogo extends StatelessWidget {
           Text(
             'GordoSimple Pro',
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: const Color(0xFF68202A),
-                  fontWeight: FontWeight.w800,
-                ),
+              color: const Color(0xFF68202A),
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ],
       ],

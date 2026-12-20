@@ -1,20 +1,37 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:local_auth/local_auth.dart';
+import 'package:local_auth_platform_interface/local_auth_platform_interface.dart'
+    show AuthMessages;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:gordo_simple_pro/screens/pin_gate.dart';
-import 'package:gordo_simple_pro/services/pin_store.dart';
+import 'package:gordo_simple_pro/screens/biometric_gate.dart';
 
-class _MemoryPinStore implements PinStore {
-  String? pin;
+class _FakeLocalAuth implements LocalAuthentication {
+  _FakeLocalAuth({required this.available, required this.result});
+
+  final bool available;
+  final bool result;
 
   @override
-  Future<String?> readPin() async => pin;
+  Future<bool> get canCheckBiometrics async => available;
 
   @override
-  Future<void> savePin(String value) async {
-    pin = value;
-  }
+  Future<bool> isDeviceSupported() async => available;
+
+  @override
+  Future<bool> authenticate({
+    required String localizedReason,
+    Iterable<AuthMessages>? authMessages,
+    AuthenticationOptions? options,
+  }) async => result;
+
+  @override
+  Future<List<BiometricType>> getAvailableBiometrics() async =>
+      available ? [BiometricType.fingerprint] : [];
+
+  @override
+  Future<bool> stopAuthentication() async => true;
 }
 
 void main() {
@@ -22,57 +39,60 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('shows welcome and creates a confirmed PIN', (tester) async {
-    final pinStore = _MemoryPinStore();
+  testWidgets('unlocks the app with a successful fingerprint', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(home: PinGate(pinStore: pinStore)),
+      MaterialApp(
+        home: BiometricGate(
+          auth: _FakeLocalAuth(available: true, result: true),
+        ),
+      ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('GordoSimple Pro'), findsOneWidget);
-    await tester.tap(find.text('Configurar PIN y continuar'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('pin-entry')), '1234');
-    await tester.enterText(
-      find.byKey(const Key('pin-confirmation')),
-      '4321',
-    );
-    await tester.tap(find.text('Guardar PIN y entrar'));
-    await tester.pump();
-
-    expect(find.text('Los PIN no coinciden.'), findsOneWidget);
-    expect(pinStore.pin, isNull);
-
-    await tester.enterText(
-      find.byKey(const Key('pin-confirmation')),
-      '1234',
-    );
-    await tester.tap(find.text('Guardar PIN y entrar'));
-    await tester.pump();
-    await tester.pump();
-
-    expect(pinStore.pin, '1234');
     await tester.tap(find.text('Entrar a la Aplicación'));
     await tester.pumpAndSettle();
+
     expect(find.text('Tu combinación'), findsOneWidget);
     expect(find.text('Historial'), findsOneWidget);
     expect(find.text('Guardadas'), findsOneWidget);
+    expect(find.text('Verificar'), findsOneWidget);
   });
 
-  testWidgets('requires saved PIN when the app is opened again',
-      (tester) async {
-    final pinStore = _MemoryPinStore()..pin = '4321';
+  testWidgets('stays locked when the fingerprint fails', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(home: PinGate(pinStore: pinStore)),
+      MaterialApp(
+        home: BiometricGate(
+          auth: _FakeLocalAuth(available: true, result: false),
+        ),
+      ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Introduce tu PIN'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('pin-entry')), '1111');
-    await tester.tap(find.text('Entrar'));
-    await tester.pump();
-
-    expect(find.text('PIN incorrecto. Inténtalo de nuevo.'), findsOneWidget);
+    expect(find.text('Desbloquear con huella'), findsOneWidget);
     expect(find.text('Tu combinación'), findsNothing);
   });
+
+  testWidgets(
+    'offers to continue without protection when there is no fingerprint',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BiometricGate(
+            auth: _FakeLocalAuth(available: false, result: false),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Este dispositivo no tiene huella configurada'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Continuar sin protección'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Entrar a la Aplicación'), findsOneWidget);
+    },
+  );
 }
