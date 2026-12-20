@@ -677,31 +677,22 @@ class _GeneratorPage extends StatelessWidget {
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
-        SegmentedButton<_GenStrategy>(
-          segments: const [
-            ButtonSegment(
-              value: _GenStrategy.random,
-              label: Text('Aleatoria'),
-              icon: Icon(Icons.casino_outlined, size: 16),
-            ),
-            ButtonSegment(
-              value: _GenStrategy.hot,
-              label: Text('Calientes'),
-              icon: Icon(Icons.local_fire_department, size: 16),
-            ),
-            ButtonSegment(
-              value: _GenStrategy.cold,
-              label: Text('Frías'),
-              icon: Icon(Icons.ac_unit, size: 16),
-            ),
-            ButtonSegment(
-              value: _GenStrategy.mixed,
-              label: Text('Mixta'),
-              icon: Icon(Icons.alt_route, size: 16),
-            ),
-          ],
-          selected: {selectedStrategy},
-          onSelectionChanged: (selection) => onStrategyChanged(selection.first),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SegmentedButton<_GenStrategy>(
+            segments: const [
+              ButtonSegment(
+                value: _GenStrategy.random,
+                label: Text('Aleatoria'),
+              ),
+              ButtonSegment(value: _GenStrategy.hot, label: Text('Calientes')),
+              ButtonSegment(value: _GenStrategy.cold, label: Text('Frías')),
+              ButtonSegment(value: _GenStrategy.mixed, label: Text('Mixta')),
+            ],
+            selected: {selectedStrategy},
+            onSelectionChanged: (selection) =>
+                onStrategyChanged(selection.first),
+          ),
         ),
         const SizedBox(height: 14),
         SizedBox(
