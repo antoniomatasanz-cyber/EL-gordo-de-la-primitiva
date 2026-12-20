@@ -994,28 +994,37 @@ class _HistoryPage extends StatelessWidget {
             children: [
               Text(
                 titlePeriodText,
-                style: Theme.of(context).textTheme.headlineSmall
+                style: Theme.of(context).textTheme.titleLarge
                     ?.copyWith(fontWeight: FontWeight.w800),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               Text(
                 lastUpdated == null
                     ? '${allDraws.length} sorteos guardados · Fuente: ${sourceName ?? 'Local'}'
                     : 'Actualizado ${_formatTime(lastUpdated!)} · Fuente: ${sourceName ?? 'Lotoideas'}',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
               if (notice != null) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
                 Text(notice!, style: Theme.of(context).textTheme.bodySmall),
               ],
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               OutlinedButton.icon(
                 onPressed: onOpenSelae,
-                icon: const Icon(Icons.open_in_new, size: 18),
+                icon: const Icon(Icons.open_in_new, size: 16),
                 label: const Text('Página oficial de SELAE'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
               ),
-              const SizedBox(height: 14),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+              const SizedBox(height: 8),
+              FittedBox(
+                fit: BoxFit.scaleDown,
                 child: SegmentedButton<HistoryPeriod>(
                   segments: const [
                     ButtonSegment(
@@ -1044,13 +1053,13 @@ class _HistoryPage extends StatelessWidget {
                       onPeriodChanged(selection.first),
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 10),
               Text(
                 'Sorteos (${draws.length})',
-                style: Theme.of(context).textTheme.titleLarge
+                style: Theme.of(context).textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.w700),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               if (draws.isEmpty)
                 const Padding(
                   padding: EdgeInsets.only(bottom: 12),
