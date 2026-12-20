@@ -364,7 +364,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _selectTab(int index) {
     setState(() => _selectedTab = index);
-    if (index == 1 && !_historyLoaded) _loadHistory();
+    if ((index == 1 || index == 3) && !_historyLoaded) _loadHistory();
   }
 
   @override
@@ -485,6 +485,11 @@ class _HomeScreenState extends State<HomeScreen> {
               });
             },
           ),
+          _VerifyPage(
+            combinations: _savedCombinations,
+            allDraws: _allDraws,
+            isLoaded: _historyLoaded,
+          ),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -505,6 +510,11 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icon(Icons.bookmarks_outlined),
             selectedIcon: Icon(Icons.bookmarks),
             label: 'Guardadas',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.fact_check_outlined),
+            selectedIcon: Icon(Icons.fact_check),
+            label: 'Verificar',
           ),
         ],
       ),
@@ -1499,6 +1509,197 @@ class _SavedPage extends StatelessWidget {
     if (cold.contains(value)) return _NumberTemperature.cold;
     return null;
   }
+}
+
+class _VerifyPage extends StatelessWidget {
+  const _VerifyPage({
+    required this.combinations,
+    required this.allDraws,
+    required this.isLoaded,
+  });
+
+  final List<GordoCombination> combinations;
+  final List<GordoDraw> allDraws;
+  final bool isLoaded;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isLoaded) {
+      return const Center(
+        child: Text('Abre Historial para consultar los sorteos.'),
+      );
+    }
+    if (combinations.isEmpty) {
+      return const _MessageState(
+        icon: Icons.fact_check_outlined,
+        message: 'Aún no tienes combinaciones guardadas para verificar.',
+        detail: 'Guarda una combinación en el Generador y después comprueba aquí sus sorteos futuros.',
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      children: [
+        Text(
+          'Verificar apuestas guardadas',
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Cada combinación se compara con los sorteos posteriores a su fecha de guardado.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 16),
+        for (final combination in combinations)
+          _VerifyCombinationCard(combination: combination, allDraws: allDraws),
+      ],
+    );
+  }
+}
+
+class _VerifyResult {
+  const _VerifyResult({
+    required this.draw,
+    required this.matches,
+    required this.claveMatch,
+  });
+
+  final GordoDraw draw;
+  final int matches;
+  final bool claveMatch;
+}
+
+class _VerifyCombinationCard extends StatelessWidget {
+  const _VerifyCombinationCard({
+    required this.combination,
+    required this.allDraws,
+  });
+
+  final GordoCombination combination;
+  final List<GordoDraw> allDraws;
+
+  @override
+  Widget build(BuildContext context) {
+    final createdAt = combination.createdAt;
+    final futureDraws = allDraws.where((draw) {
+      return createdAt == null || draw.date.isAfter(createdAt);
+    }).toList();
+
+    final results =
+        futureDraws
+            .map(
+              (draw) => _VerifyResult(
+                draw: draw,
+                matches: combination.numbers
+                    .where(draw.combination.numbers.contains)
+                    .length,
+                claveMatch: combination.clave == draw.combination.clave,
+              ),
+            )
+            .toList()
+          ..sort((a, b) {
+            final scoreA = a.matches + (a.claveMatch ? 1 : 0);
+            final scoreB = b.matches + (b.claveMatch ? 1 : 0);
+            return scoreB != scoreA
+                ? scoreB.compareTo(scoreA)
+                : b.draw.date.compareTo(a.draw.date);
+          });
+    final hits = results
+        .where((result) => result.matches > 0 || result.claveMatch)
+        .toList();
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 14),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final number in combination.numbers)
+                  _NumberBall(number: number, compact: true),
+                _NumberBall(
+                  number: combination.clave,
+                  isClave: true,
+                  compact: true,
+                ),
+              ],
+            ),
+            if (createdAt != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Guardada el ${_formatDate(createdAt)}',
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+            ],
+            const SizedBox(height: 8),
+            Text(
+              'Revisados ${futureDraws.length} sorteos posteriores al guardado.',
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            if (hits.isEmpty)
+              const Text('Sin coincidencias en los sorteos posteriores.'),
+            for (final result in hits.take(10)) ...[
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      '${result.draw.formattedDate} · Sorteo ${result.draw.id}',
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${result.matches}/5 números',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: result.matches >= 3
+                          ? const Color(0xFF8B2433)
+                          : null,
+                    ),
+                  ),
+                  if (result.claveMatch) ...[
+                    const SizedBox(width: 8),
+                    const Icon(
+                      Icons.check_circle,
+                      size: 16,
+                      color: Color(0xFF8B2433),
+                    ),
+                    const SizedBox(width: 2),
+                    const Text(
+                      'Clave',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF8B2433),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+            if (hits.length > 10) ...[
+              const SizedBox(height: 8),
+              const Text(
+                'Mostrando los 10 mejores resultados.',
+                style: TextStyle(fontStyle: FontStyle.italic),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _formatDate(DateTime date) =>
+      '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
 }
 
 class _ManualCombinationPicker extends StatefulWidget {
