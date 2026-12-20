@@ -726,38 +726,29 @@ class _GeneratorPage extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFFB3261E),
-                  side: const BorderSide(color: Color(0xFFB3261E)),
-                ),
+              child: _StrategyButton(
+                label: 'Calientes',
+                icon: Icons.local_fire_department,
+                color: const Color(0xFFB3261E),
                 onPressed: onGenerateHot,
-                icon: const Icon(Icons.local_fire_department, size: 18),
-                label: const Text('Calientes'),
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF1565C0),
-                  side: const BorderSide(color: Color(0xFF1565C0)),
-                ),
+              child: _StrategyButton(
+                label: 'Fríos',
+                icon: Icons.ac_unit,
+                color: const Color(0xFF1565C0),
                 onPressed: onGenerateCold,
-                icon: const Icon(Icons.ac_unit, size: 18),
-                label: const Text('Fríos'),
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF8B2433),
-                  side: const BorderSide(color: Color(0xFF8B2433)),
-                ),
+              child: _StrategyButton(
+                label: 'Mixtos',
+                icon: Icons.alt_route,
+                color: const Color(0xFF8B2433),
                 onPressed: onGenerateMixed,
-                icon: const Icon(Icons.alt_route, size: 18),
-                label: const Text('Mixtos'),
               ),
             ),
           ],
@@ -811,6 +802,44 @@ class _GeneratorPage extends StatelessWidget {
     if (hot.contains(value)) return _NumberTemperature.hot;
     if (cold.contains(value)) return _NumberTemperature.cold;
     return null;
+  }
+}
+
+class _StrategyButton extends StatelessWidget {
+  const _StrategyButton({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onPressed,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: color,
+        side: BorderSide(color: color),
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18),
+            const SizedBox(width: 6),
+            Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+          ],
+        ),
+      ),
+    );
   }
 }
 
