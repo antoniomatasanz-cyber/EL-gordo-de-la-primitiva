@@ -7,13 +7,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('verify tab checks saved combinations against future draws', (
+  String csvDate(DateTime date) =>
+      '${date.day.toString().padLeft(2, '0')}/'
+      '${date.month.toString().padLeft(2, '0')}/${date.year}';
+
+  testWidgets('verify tab checks saved combinations against draws from today', (
     tester,
   ) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+
     SharedPreferences.setMockInitialValues({
       'gordo_simple_saved_combinations':
           '[{"numbers":[1,2,3,4,5],"clave":7,"strategy":"Manual",'
-          '"createdAt":"2026-02-01T00:00:00.000"}]',
+          '"createdAt":"${yesterday.toIso8601String()}"}]',
     });
 
     final service = SelaeService(
@@ -27,9 +35,9 @@ void main() {
           service: service,
           bundledHistoryLoader: () async =>
               'FECHA,COMB. GANADORA,,,,,CLAVE / R\n'
-              '01/02/2026,1,2,3,4,5,7\n'
-              '05/02/2026,1,2,3,9,10,7\n'
-              '10/02/2026,1,20,21,22,23,3\n',
+              '${csvDate(yesterday)},1,2,3,4,5,7\n'
+              '${csvDate(today.add(const Duration(days: 5)))},1,2,3,9,10,7\n'
+              '${csvDate(today.add(const Duration(days: 10)))},1,20,21,22,23,3\n',
         ),
       ),
     );
@@ -38,9 +46,9 @@ void main() {
     await tester.tap(find.text('Verificar'));
     await tester.pumpAndSettle();
 
-    // The draw on the same day as the saved combination is not counted.
+    // The draw from yesterday is not counted: only draws from today onwards.
     expect(
-      find.textContaining('Revisados 2 sorteos posteriores al guardado.'),
+      find.textContaining('Revisados 2 sorteos desde hoy.'),
       findsOneWidget,
     );
     expect(find.text('3/5 números'), findsOneWidget);

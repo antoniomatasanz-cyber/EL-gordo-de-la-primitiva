@@ -1538,7 +1538,7 @@ class _VerifyPage extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          'Cada combinación se compara con los sorteos posteriores a su fecha de guardado.',
+          'Cada combinación se compara con los sorteos de hoy en adelante.',
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 16),
@@ -1573,8 +1573,10 @@ class _VerifyCombinationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final createdAt = combination.createdAt;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
     final futureDraws = allDraws.where((draw) {
-      return createdAt == null || draw.date.isAfter(createdAt);
+      return !draw.date.isBefore(today);
     }).toList();
 
     final results =
@@ -1629,13 +1631,13 @@ class _VerifyCombinationCard extends StatelessWidget {
             ],
             const SizedBox(height: 8),
             Text(
-              'Revisados ${futureDraws.length} sorteos posteriores al guardado.',
+              'Revisados ${futureDraws.length} sorteos desde hoy.',
               style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
             if (hits.isEmpty)
-              const Text('Sin coincidencias en los sorteos posteriores.'),
+              const Text('Sin coincidencias en los sorteos desde hoy.'),
             for (final result in hits.take(10)) ...[
               const SizedBox(height: 6),
               Row(
