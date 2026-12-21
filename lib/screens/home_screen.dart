@@ -423,33 +423,6 @@ class _HomeScreenState extends State<HomeScreen> {
               setState(() => _showFullHistory = full);
             },
             onGenerate: _generateSelectedStrategy,
-            onGenerateHot: () {
-              final stats = statistics;
-              setState(() {
-                _selectedGenStrategy = _GenStrategy.hot;
-                _currentCombination = stats != null
-                    ? GordoCombination.hot(stats)
-                    : GordoCombination.random();
-              });
-            },
-            onGenerateCold: () {
-              final stats = statistics;
-              setState(() {
-                _selectedGenStrategy = _GenStrategy.cold;
-                _currentCombination = stats != null
-                    ? GordoCombination.cold(stats)
-                    : GordoCombination.random();
-              });
-            },
-            onGenerateMixed: () {
-              final stats = statistics;
-              setState(() {
-                _selectedGenStrategy = _GenStrategy.mixed;
-                _currentCombination = stats != null
-                    ? GordoCombination.mixed(stats)
-                    : GordoCombination.random();
-              });
-            },
             onChoose: _chooseCombination,
             onSave: () => _saveCombination(_currentCombination),
             onClear: () {
@@ -531,9 +504,6 @@ class _GeneratorPage extends StatelessWidget {
     required this.onStrategyChanged,
     required this.onTogglePeriod,
     required this.onGenerate,
-    required this.onGenerateHot,
-    required this.onGenerateCold,
-    required this.onGenerateMixed,
     required this.onChoose,
     required this.onSave,
     required this.onClear,
@@ -546,9 +516,6 @@ class _GeneratorPage extends StatelessWidget {
   final ValueChanged<_GenStrategy> onStrategyChanged;
   final ValueChanged<bool> onTogglePeriod;
   final VoidCallback onGenerate;
-  final VoidCallback onGenerateHot;
-  final VoidCallback onGenerateCold;
-  final VoidCallback onGenerateMixed;
   final VoidCallback onChoose;
   final VoidCallback onSave;
   final VoidCallback onClear;
@@ -714,37 +681,6 @@ class _GeneratorPage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _StrategyButton(
-                label: 'Calientes',
-                icon: Icons.local_fire_department,
-                color: const Color(0xFFB3261E),
-                onPressed: onGenerateHot,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _StrategyButton(
-                label: 'Fríos',
-                icon: Icons.ac_unit,
-                color: const Color(0xFF1565C0),
-                onPressed: onGenerateCold,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _StrategyButton(
-                label: 'Mixtos',
-                icon: Icons.alt_route,
-                color: const Color(0xFF8B2433),
-                onPressed: onGenerateMixed,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
         OutlinedButton.icon(
           onPressed: onChoose,
           icon: const Icon(Icons.tune),
@@ -793,44 +729,6 @@ class _GeneratorPage extends StatelessWidget {
     if (hot.contains(value)) return _NumberTemperature.hot;
     if (cold.contains(value)) return _NumberTemperature.cold;
     return null;
-  }
-}
-
-class _StrategyButton extends StatelessWidget {
-  const _StrategyButton({
-    required this.label,
-    required this.icon,
-    required this.color,
-    required this.onPressed,
-  });
-
-  final String label;
-  final IconData icon;
-  final Color color;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return OutlinedButton(
-      onPressed: onPressed,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: color,
-        side: BorderSide(color: color),
-        minimumSize: const Size(0, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 18),
-            const SizedBox(width: 6),
-            Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-          ],
-        ),
-      ),
-    );
   }
 }
 
