@@ -11,7 +11,7 @@ void main() {
       '${date.day.toString().padLeft(2, '0')}/'
       '${date.month.toString().padLeft(2, '0')}/${date.year}';
 
-  testWidgets('verify tab checks saved combinations against draws from today', (
+  testWidgets('verify tab checks saved combinations against draws after saving', (
     tester,
   ) async {
     final now = DateTime.now();
@@ -46,9 +46,9 @@ void main() {
     await tester.tap(find.text('Verificar'));
     await tester.pumpAndSettle();
 
-    // The draw from yesterday is not counted: only draws from today onwards.
+    // The draw from the saving day is not counted: only later draws.
     expect(
-      find.textContaining('Revisados 2 sorteos desde hoy.'),
+      find.textContaining('Revisados 2 sorteos posteriores al guardado.'),
       findsOneWidget,
     );
     expect(find.text('3/5 números'), findsOneWidget);
