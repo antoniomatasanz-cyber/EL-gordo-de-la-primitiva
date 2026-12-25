@@ -173,68 +173,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _importHistory() async {
-    final controller = TextEditingController();
-    try {
-      final contents = await showDialog<String>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Importar resultados'),
-          content: SizedBox(
-            width: 520,
-            child: TextField(
-              controller: controller,
-              minLines: 6,
-              maxLines: 12,
-              scrollPadding: const EdgeInsets.all(24),
-              keyboardType: TextInputType.multiline,
-              decoration: const InputDecoration(
-                hintText: 'fecha;n1;n2;n3;n4;n5;clave\nAAAA-MM-DD;... o JSON',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, controller.text),
-              child: const Text('Importar'),
-            ),
-          ],
-        ),
-      );
-      if (contents == null) return;
-      final imported = const DrawImportParser().parse(contents);
-      final merged = await widget._drawsStore.merge(imported);
-      if (!mounted) return;
-      final recent = GordoStatistics.lastYear(merged);
-      setState(() {
-        _allDraws = merged;
-        _historyLoaded = true;
-        _historyError = null;
-        _historySource = 'Importación manual';
-        _historyNotice =
-            'Importados ${imported.length} sorteos. '
-            'Se muestran ${recent.length} del último año.';
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        if (_allDraws.isEmpty) {
-          _historyError = 'No se pudo importar el archivo: $error';
-          _historyLoaded = true;
-        } else {
-          _historyNotice = 'No se pudo importar el texto: $error';
-        }
-      });
-    } finally {
-      controller.dispose();
-    }
-  }
-
   Future<void> _saveCombination(GordoCombination? combination) async {
     if (combination == null || _savedLoading) return;
     final periodDraws = _showFullHistory
@@ -396,11 +334,6 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           if (_selectedTab == 1) ...[
             IconButton(
-              onPressed: _importHistory,
-              tooltip: 'Pegar CSV o JSON',
-              icon: const Icon(Icons.file_upload_outlined),
-            ),
-            IconButton(
               onPressed: _historyLoading ? null : _loadHistory,
               tooltip: 'Actualizar historial',
               icon: const Icon(Icons.refresh),
@@ -441,7 +374,6 @@ class _HomeScreenState extends State<HomeScreen> {
             notice: _historyNotice,
             sourceName: _historySource,
             lastUpdated: _lastUpdated,
-            onImport: _importHistory,
             onOpenSelae: _openSelaeHomepage,
           ),
           _SavedPage(
@@ -807,7 +739,6 @@ class _HistoryPage extends StatelessWidget {
     required this.notice,
     required this.sourceName,
     required this.lastUpdated,
-    required this.onImport,
     required this.onOpenSelae,
   });
 
@@ -820,7 +751,6 @@ class _HistoryPage extends StatelessWidget {
   final String? notice;
   final String? sourceName;
   final DateTime? lastUpdated;
-  final VoidCallback onImport;
   final VoidCallback onOpenSelae;
 
   @override
@@ -838,21 +768,14 @@ class _HistoryPage extends StatelessWidget {
       );
     }
     if (error != null && allDraws.isEmpty) {
-      return _MessageState(
-        icon: Icons.cloud_off_outlined,
-        message: error!,
-        actionLabel: 'Pegar CSV o JSON',
-        onAction: onImport,
-      );
+      return _MessageState(icon: Icons.cloud_off_outlined, message: error!);
     }
     if (isLoaded && allDraws.isEmpty) {
       return _MessageState(
         icon: Icons.event_busy_outlined,
         message:
-            'No hay sorteos guardados. Pega el contenido de '
-            'un archivo CSV o JSON con los resultados y sus fechas.',
-        actionLabel: 'Pegar resultados',
-        onAction: onImport,
+            'No hay sorteos guardados. Pulsa el botón de actualizar '
+            'para consultar el historial en línea.',
       );
     }
     if (!isLoaded) {
